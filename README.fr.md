@@ -91,6 +91,27 @@ l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
     path = "github.com/victorprouff/contact/hugo"
 ```
 
+Votre site doit lui-même être un module Hugo, c'est-à-dire avoir un fichier
+`go.mod`. Si ce n'est pas le cas, initialisez-le une fois. Il faut pour cela
+[Go](https://go.dev/dl/) et Git, y compris sur la machine ou l'image qui
+construit le site ; l'image officielle `ghcr.io/gohugoio/hugo` contient les
+deux :
+
+```bash
+hugo mod init github.com/<vous>/<votre-site>
+hugo mod get github.com/victorprouff/contact/hugo@v0.1.0
+```
+
+Commitez `go.mod` et `go.sum`. Pour passer à une version plus récente, relancez
+`hugo mod get` avec la nouvelle version.
+
+> Sans `go.mod`, Hugo cherche le module dans `themes/` et échoue avec
+> `module "github.com/victorprouff/contact/hugo" not found in ".../themes/..."`.
+>
+> `hugo mod init` écrit la version `go` du Go qui l'exécute. Cette ligne n'est
+> qu'un minimum et votre site ne contient pas de code Go : si la machine qui
+> construit le site a un Go plus ancien, baissez-la (par exemple `go 1.22`).
+
 …ou copiez le dossier `hugo/` du dépôt dans `themes/contact/` et ajoutez
 `contact` à `theme`. Ensuite, dans une page :
 

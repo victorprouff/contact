@@ -93,6 +93,26 @@ API share the same domain, so there is no CORS to configure.
     path = "github.com/victorprouff/contact/hugo"
 ```
 
+Your site must itself be a Hugo module, that is have a `go.mod` file. If it
+doesn't, initialise it once (this needs [Go](https://go.dev/dl/) and Git,
+also on the machine or image that builds the site; the official
+`ghcr.io/gohugoio/hugo` image has both):
+
+```bash
+hugo mod init github.com/<you>/<your-site>
+hugo mod get github.com/victorprouff/contact/hugo@v0.1.0
+```
+
+Commit `go.mod` and `go.sum`. To upgrade later, run `hugo mod get` again with
+the new version.
+
+> Without `go.mod`, Hugo looks for the module in `themes/` and fails with
+> `module "github.com/victorprouff/contact/hugo" not found in ".../themes/..."`.
+>
+> `hugo mod init` writes the `go` version of the Go it runs with. That line is
+> only a minimum and your site holds no Go code: if the machine that builds the
+> site has an older Go, lower it (for example `go 1.22`).
+
 …or copy the repository's `hugo/` folder into `themes/contact/` and add
 `contact` to `theme`. Then, in a page:
 
