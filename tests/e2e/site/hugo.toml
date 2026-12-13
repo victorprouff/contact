@@ -1,0 +1,5 @@
+baseURL = "http://localhost:8088/"
+title = "Site de test"
+theme = "hugo"
+themesDir = "../../.."
+disableKinds = ["taxonomy", "term", "RSS", "sitemap"]

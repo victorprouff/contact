@@ -1,0 +1,10 @@
+{{- /*
+  Usage : {{< contact-form >}}, {{< contact-form "devis" >}} ou {{< contact-form id="devis" >}}
+*/ -}}
+{{- $id := "main" -}}
+{{- if .IsNamedParams -}}
+  {{- with .Get "id" }}{{ $id = . }}{{ end -}}
+{{- else -}}
+  {{- with .Get 0 }}{{ $id = . }}{{ end -}}
+{{- end -}}
+{{- partial "contact-form.html" (dict "id" $id) -}}

@@ -1,1 +1,234 @@
 # contact
+
+Un petit service, écrit en Rust, qui ajoute un **formulaire de contact** à un
+site statique (Hugo ou autre). Il reçoit le formulaire, le valide strictement
+et vous l'envoie par mail **via votre compte SMTP existant**. Il fait une seule
+chose, et il la fait bien.
+
+- **Léger** : image Docker de 4 Mo (binaire statique dans `scratch`),
+  moins de 1 Mo de RAM au repos.
+- **Sans JavaScript obligatoire** : un `<form method="post">` classique avec
+  une redirection vers votre page de remerciement.
+- **Anti-spam sans service tiers** : champ piège (honeypot), jeton horodaté
+  signé, limite d'envois par IP, vérification de l'origine.
+- **Sans stockage** : aucune base de données. Rien n'est conservé ni
+  journalisé, ni le contenu ni les IP.
+- **Une seule source de vérité** : le fichier `forms.toml` décrit les
+  formulaires. Le service s'en sert pour valider, et Hugo le lit pour générer
+  le HTML.
+
+## Comment ça marche
+
+```
+navigateur ──POST /api/contact/main──▶ reverse proxy ──▶ contact ──SMTP──▶ votre boîte mail
+           ◀──303 → /merci/──────────
+```
+
+Le mail part de **votre** adresse, ce qui assure une bonne délivrabilité. Le
+visiteur est placé en `Reply-To` : il suffit de cliquer sur « Répondre ».
+
+## Installation
+
+### 1. Décrire le formulaire : `data/forms.toml` dans le dépôt du site
+
+```toml
+[main]
+subject = "Nouveau message depuis le site"
+redirect = "/merci/"
+error_redirect = "/erreur/"
+```
+
+C'est suffisant : sans `fields`, vous obtenez nom + email + message. Un
+exemple complet (select, case à cocher, plusieurs formulaires) se trouve dans
+[examples/forms.toml](examples/forms.toml).
+
+Ce fichier ne contient **aucun secret**. Les destinataires (`to`) et les
+origines autorisées (`allowed_origins`) peuvent rester dans l'environnement
+(`CONTACT_TO`, `CONTACT_ALLOWED_ORIGINS`) si le dépôt est public.
+
+### 2. Ajouter le service au `docker-compose.yml`
+
+```yaml
+contact:
+  image: ghcr.io/OWNER/contact:latest
+  restart: unless-stopped
+  env_file: .env.contact
+  volumes:
+    - ./site/data/forms.toml:/etc/contact/forms.toml:ro
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 32m
+```
+
+Les secrets SMTP vont dans `.env.contact` (voir
+[examples/contact.env](examples/contact.env)). Un exemple complet avec Caddy :
+[examples/docker-compose.yml](examples/docker-compose.yml).
+
+### 3. Router `/api/contact/` vers le service
+
+Avec Caddy :
+
+```
+handle /api/contact/* {
+	reverse_proxy contact:8080
+}
+```
+
+Pour nginx, voir [examples/nginx.conf](examples/nginx.conf). Comme le site et
+l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
+
+### 4. Intégrer le formulaire au site
+
+**Hugo (0.156 ou plus)** : importez le module…
+
+```toml
+# hugo.toml
+[module]
+  [[module.imports]]
+    path = "github.com/OWNER/contact/hugo"
+```
+
+…ou copiez le dossier `hugo/` du dépôt dans `themes/contact/` et ajoutez
+`contact` à `theme`. Ensuite, dans une page :
+
+```markdown
+{{< contact-form >}}            <!-- formulaire "main" -->
+{{< contact-form "devis" >}}
+```
+
+Dans un template, utilisez `{{ partial "contact-form.html" (dict "id" "main") }}`.
+Le chemin de l'API se change avec `params.contact.endpoint` (par défaut
+`/api/contact`).
+
+Créez aussi les pages `/merci/` et `/erreur/`. La page d'erreur reçoit
+`?error=<code>&field=<champ>`, si vous voulez afficher un message précis.
+
+**Autre générateur ou HTML pur** : le binaire génère exactement le même HTML.
+
+```bash
+docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/OWNER/contact render main
+```
+
+Le balisage utilise des classes simples (`contact-form`, `contact-field`,
+`contact-field-<nom>`, `contact-submit`) : stylez-le comme le reste de votre
+site.
+
+## Référence de `forms.toml`
+
+Chaque table de premier niveau définit un formulaire, nommé par son
+identifiant (`a-z`, `0-9`, `-`, `_`).
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `to` | `CONTACT_TO` | Destinataire(s) : une chaîne ou une liste |
+| `allowed_origins` | `CONTACT_ALLOWED_ORIGINS` | Origines autorisées (`https://exemple.fr`) |
+| `subject` | `Nouveau message (<id>)` | Sujet du mail |
+| `subject_field` | — | Champ ajouté au sujet |
+| `redirect` | page minimale | Redirection après un envoi réussi |
+| `error_redirect` | page minimale | Redirection en cas d'erreur (`?error=…&field=…`) |
+| `token` | `optional` | `required` (JS obligatoire), `optional` (jeton vérifié s'il est présent), `off` |
+| `min_seconds` / `max_seconds` | `3` / `86400` | Âge accepté pour le jeton |
+| `rate_limit` | `5` | Envois max par IP et par heure |
+| `honeypot` | `website` | Nom du champ piège |
+| `submit_label` | `Envoyer` | Texte du bouton |
+| `fields` | nom, email, message | Liste des champs (voir ci-dessous) |
+
+Pour chaque champ (`[[<id>.fields]]`) :
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `name` | **obligatoire** | Nom du champ (`A-Z a-z 0-9 - _`) |
+| `label` | `name` | Libellé affiché |
+| `type` | `text` | `text`, `email`, `textarea`, `tel`, `url`, `select`, `checkbox` |
+| `required` | `false` | Champ obligatoire |
+| `max_length` | 200 (`textarea` : 5000, `email` : 254, `url` : 2048) | Longueur maximale |
+| `placeholder` | — | Texte indicatif |
+| `options` | — | Choix possibles d'un `select` (obligatoire pour ce type) |
+
+Une clé inconnue est une erreur, ce qui attrape les fautes de frappe dès le
+démarrage. Le premier champ `email` sert de `Reply-To`.
+
+## Variables d'environnement
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `SMTP_HOST` | **obligatoire** | Serveur SMTP |
+| `SMTP_SECURITY` | `starttls` | `starttls` (587), `tls` (465), `none` (relais local ou tests uniquement) |
+| `SMTP_PORT` | selon la sécurité | |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | Identifiants (`SMTP_PASSWORD_FILE` pour un secret Docker) |
+| `SMTP_FROM` | `SMTP_USERNAME` | Expéditeur, ex. `Mon site <site@exemple.fr>` |
+| `SMTP_TIMEOUT` | `15` | Délai max en secondes |
+| `CONTACT_TO` | — | Destinataire(s) par défaut, séparés par des virgules |
+| `CONTACT_ALLOWED_ORIGINS` | — | Origines par défaut, séparées par des virgules |
+| `CONTACT_TRUST_PROXY` | `false` | Lire l'IP client dans `X-Forwarded-For`. **À activer derrière un reverse proxy**, sinon tous les visiteurs partagent la même limite |
+| `CONTACT_SECRET` | aléatoire | Clé des jetons, 32 caractères min. (`CONTACT_SECRET_FILE` possible). Sans elle, les jetons expirent au redémarrage |
+| `CONTACT_FORMS` | `/etc/contact/forms.toml` | Chemin de la configuration |
+| `CONTACT_LISTEN` | `0.0.0.0:8080` | Adresse d'écoute |
+| `CONTACT_BASE_PATH` | `/api/contact` | Préfixe des routes |
+| `CONTACT_MAX_BODY` | `16384` | Taille max d'un envoi, en octets |
+
+## Commandes
+
+```
+contact [serve]              démarre le service
+contact check                vérifie la configuration et la connexion SMTP
+contact render [FORM]        affiche le HTML d'un formulaire
+contact healthcheck          utilisé par le HEALTHCHECK Docker
+```
+
+## API
+
+| Route | Rôle |
+|---|---|
+| `POST /api/contact/<form>` | Envoi (`application/x-www-form-urlencoded`). Répond par une redirection 303, ou en JSON avec `Accept: application/json` : `{"ok":true}` / `{"ok":false,"error":"…","field":"…"}` |
+| `GET /api/contact/<form>/token` | Jeton anti-spam, `{"token":"…"}` |
+| `GET /healthz` | `ok` |
+
+Codes d'erreur : `unknown_form`, `forbidden_origin`, `rate_limited`,
+`unsupported_content_type`, `missing_field`, `unknown_field`,
+`duplicate_field`, `too_long`, `invalid_characters`, `invalid_email`,
+`invalid_url`, `invalid_tel`, `invalid_choice`, `token_missing`,
+`token_invalid`, `too_fast`, `token_expired`, `send_failed`.
+
+## Sécurité
+
+- **Liste blanche stricte des champs**, avec limites de longueur et refus des
+  caractères de contrôle et des caractères bidirectionnels. Les retours à la
+  ligne ne sont acceptés que dans un `textarea`, ce qui empêche toute
+  injection d'en-têtes mail.
+- **Vérification de l'en-tête `Origin`** (à défaut `Referer`) contre les
+  origines autorisées.
+- **Champ piège** : un champ invisible. S'il est rempli, le service répond
+  comme si l'envoi avait réussi, mais n'envoie rien.
+- **Jeton HMAC-SHA256** lié au formulaire, valable de `min_seconds` à
+  `max_seconds` après l'affichage. Il est récupéré par un petit script
+  facultatif (moins de 1 Ko).
+- **Limite d'envois par IP en mémoire.** Les IPv6 sont regroupées par /64, et
+  la table est bornée pour résister aux attaques.
+- **Les redirections ne viennent que de la configuration**, jamais de la
+  requête, et aucun texte fourni par le client n'est renvoyé.
+- **Conteneur durci** : `scratch`, utilisateur non-root, système de fichiers
+  en lecture seule, aucune capacité Linux.
+
+## Développement
+
+```bash
+cargo test                  # tests unitaires et d'intégration HTTP (faux SMTP, horloge contrôlée)
+tests/hugo_parity.sh        # le partial Hugo et `contact render` produisent le même HTML
+tests/e2e/run.sh            # Caddy + contact + Mailpit dans Docker, parcours complets
+KEEP=1 tests/e2e/run.sh     # laisse tourner : site sur :8088, Mailpit sur :8025
+```
+
+Organisation du code (`src/`) :
+
+| Module | Rôle |
+|---|---|
+| `forms` | modèle et validation de `forms.toml` |
+| `settings` | lecture de l'environnement (trait `Env`, testable) |
+| `service` | cas d'usage « recevoir un message », indépendant du HTTP |
+| `validate`, `token`, `ratelimit`, `origin` | règles anti-abus, chacune isolée |
+| `mail` | composition du mail et transport (trait `MailSender`) |
+| `clock` | temps injectable (trait `Clock`) |
+| `http` | adaptation axum : requêtes vers le service, résultats vers les réponses |
+| `render` | génération du HTML |

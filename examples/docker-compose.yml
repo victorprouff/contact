@@ -1,0 +1,35 @@
+# Exemple : un site Hugo servi par Caddy, avec le service de contact à côté.
+#
+#   site/            dépôt Hugo (public/ généré par `hugo`)
+#   site/data/forms.toml
+#   .env.contact     secrets SMTP (voir contact.env)
+#   Caddyfile
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site/public:/srv:ro
+      - caddy_data:/data
+    depends_on: [contact]
+
+  contact:
+    image: ghcr.io/OWNER/contact:latest   # ou `build: ./contact`
+    restart: unless-stopped
+    env_file: .env.contact
+    volumes:
+      - ./site/data/forms.toml:/etc/contact/forms.toml:ro
+    # Durcissement : rien à écrire, aucun privilège, peu de ressources.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 32m
+    cpus: 0.25
+    pids_limit: 32
+    # Pas de `ports` : seul Caddy, sur le réseau interne, y accède.
+
+volumes:
+  caddy_data:

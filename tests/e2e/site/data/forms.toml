@@ -1,0 +1,9 @@
+[main]
+subject = "Test e2e"
+redirect = "/merci/"
+error_redirect = "/erreur/"
+
+[strict]
+token = "required"
+redirect = "/merci/"
+error_redirect = "/erreur/"

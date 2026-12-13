@@ -1,0 +1,32 @@
+# Environnement de test : site Hugo (Caddy) + contact + Mailpit (faux SMTP).
+name: contact-e2e
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:8088:80"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site/public:/srv:ro
+    depends_on: [contact]
+
+  contact:
+    image: contact:dev
+    environment:
+      CONTACT_TO: moi@exemple.fr
+      CONTACT_ALLOWED_ORIGINS: http://localhost:8088
+      CONTACT_TRUST_PROXY: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURITY: none
+      SMTP_FROM: Site <site@exemple.fr>
+    volumes:
+      - ./site/data/forms.toml:/etc/contact/forms.toml:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 32m
+    depends_on: [mailpit]
+
+  mailpit:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:8025:8025"]
