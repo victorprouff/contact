@@ -50,7 +50,7 @@ origines autorisées (`allowed_origins`) peuvent rester dans l'environnement
 
 ```yaml
 contact:
-  image: ghcr.io/OWNER/contact:latest
+  image: ghcr.io/victorprouff/contact:latest
   restart: unless-stopped
   env_file: .env.contact
   volumes:
@@ -86,7 +86,7 @@ l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
 # hugo.toml
 [module]
   [[module.imports]]
-    path = "github.com/OWNER/contact/hugo"
+    path = "github.com/victorprouff/contact/hugo"
 ```
 
 …ou copiez le dossier `hugo/` du dépôt dans `themes/contact/` et ajoutez
@@ -107,7 +107,7 @@ Créez aussi les pages `/merci/` et `/erreur/`. La page d'erreur reçoit
 **Autre générateur ou HTML pur** : le binaire génère exactement le même HTML.
 
 ```bash
-docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/OWNER/contact render main
+docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact render main
 ```
 
 Le balisage utilise des classes simples (`contact-form`, `contact-field`,
