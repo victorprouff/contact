@@ -1,56 +1,60 @@
 # contact
 
-Un petit service, écrit en Rust, qui ajoute un **formulaire de contact** à un
-site statique (Hugo ou autre). Il reçoit le formulaire, le valide strictement
-et vous l'envoie par mail **via votre compte SMTP existant**. Il fait une seule
-chose, et il la fait bien.
+**English** · [Français](README.fr.md)
 
-- **Léger** : image Docker de 4 Mo (binaire statique dans `scratch`),
-  moins de 1 Mo de RAM au repos.
-- **Sans JavaScript obligatoire** : un `<form method="post">` classique avec
-  une redirection vers votre page de remerciement.
-- **Anti-spam sans service tiers** : champ piège (honeypot), jeton horodaté
-  signé, limite d'envois par IP, vérification de l'origine.
-- **Sans stockage** : aucune base de données. Rien n'est conservé ni
-  journalisé, ni le contenu ni les IP.
-- **Une seule source de vérité** : le fichier `forms.toml` décrit les
-  formulaires. Le service s'en sert pour valider, et Hugo le lit pour générer
-  le HTML.
+A small service, written in Rust, that adds a **contact form** to a static
+site (Hugo or any other generator). It receives the form, validates it
+strictly and emails it to you **through your existing SMTP account**. It does
+one thing, and does it well.
 
-## Comment ça marche
+- **Lightweight**: 4 MB Docker image (a static binary on `scratch`), under
+  1 MB of RAM when idle.
+- **No JavaScript required**: a plain `<form method="post">` that redirects
+  to your thank-you page.
+- **Anti-spam without third parties**: a honeypot field, a signed
+  time-stamped token, a per-IP rate limit and an origin check.
+- **No storage**: no database. Nothing is kept or logged: neither message
+  content nor IP addresses.
+- **Single source of truth**: `forms.toml` describes your forms. The service
+  validates against it, and Hugo reads it to generate the HTML.
+
+## How it works
 
 ```
-navigateur ──POST /api/contact/main──▶ reverse proxy ──▶ contact ──SMTP──▶ votre boîte mail
-           ◀──303 → /merci/──────────
+browser ──POST /api/contact/main──▶ reverse proxy ──▶ contact ──SMTP──▶ your mailbox
+        ◀──303 → /thanks/─────────
 ```
 
-Le mail part de **votre** adresse, ce qui assure une bonne délivrabilité. Le
-visiteur est placé en `Reply-To` : il suffit de cliquer sur « Répondre ».
+The email is sent from **your** address, which keeps deliverability good. The
+visitor is set as `Reply-To`, so you just hit "Reply".
 
-## Installation
+## Setup
 
-### 1. Décrire le formulaire : `data/forms.toml` dans le dépôt du site
+### 1. Describe the form: `data/forms.toml` in your site's repository
 
 ```toml
 [main]
-subject = "Nouveau message depuis le site"
-redirect = "/merci/"
-error_redirect = "/erreur/"
+subject = "New message from the website"
+redirect = "/thanks/"
+error_redirect = "/error/"
 ```
 
-C'est suffisant : sans `fields`, vous obtenez nom + email + message. Un
-exemple complet (select, case à cocher, plusieurs formulaires) se trouve dans
+That is enough: without `fields`, you get name + email + message. A complete
+example (select, checkbox, several forms) is in
 [examples/forms.toml](examples/forms.toml).
 
-Ce fichier ne contient **aucun secret**. Les destinataires (`to`) et les
-origines autorisées (`allowed_origins`) peuvent rester dans l'environnement
-(`CONTACT_TO`, `CONTACT_ALLOWED_ORIGINS`) si le dépôt est public.
+This file holds **no secrets**. If the repository is public, recipients
+(`to`) and allowed origins (`allowed_origins`) can stay in the environment
+(`CONTACT_TO`, `CONTACT_ALLOWED_ORIGINS`).
 
-### 2. Ajouter le service au `docker-compose.yml`
+> Default labels and texts are in French ("Nom", "Envoyer"…). Set `label` on
+> each field and `submit_label` on the form to use your own language.
+
+### 2. Add the service to `docker-compose.yml`
 
 ```yaml
 contact:
-  image: ghcr.io/victorprouff/contact:latest
+  image: ghcr.io/victorprouff/contact:0.1   # see "Versions"
   restart: unless-stopped
   env_file: .env.contact
   volumes:
@@ -61,13 +65,13 @@ contact:
   mem_limit: 32m
 ```
 
-Les secrets SMTP vont dans `.env.contact` (voir
-[examples/contact.env](examples/contact.env)). Un exemple complet avec Caddy :
+SMTP secrets go in `.env.contact` (see
+[examples/contact.env](examples/contact.env)). A complete example with Caddy:
 [examples/docker-compose.yml](examples/docker-compose.yml).
 
-### 3. Router `/api/contact/` vers le service
+### 3. Route `/api/contact/` to the service
 
-Avec Caddy :
+With Caddy:
 
 ```
 handle /api/contact/* {
@@ -75,12 +79,12 @@ handle /api/contact/* {
 }
 ```
 
-Pour nginx, voir [examples/nginx.conf](examples/nginx.conf). Comme le site et
-l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
+For nginx, see [examples/nginx.conf](examples/nginx.conf). The site and the
+API share the same domain, so there is no CORS to configure.
 
-### 4. Intégrer le formulaire au site
+### 4. Add the form to your site
 
-**Hugo (0.156 ou plus)** : importez le module…
+**Hugo (0.156 or later)**: import the module…
 
 ```toml
 # hugo.toml
@@ -89,157 +93,177 @@ l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
     path = "github.com/victorprouff/contact/hugo"
 ```
 
-…ou copiez le dossier `hugo/` du dépôt dans `themes/contact/` et ajoutez
-`contact` à `theme`. Ensuite, dans une page :
+…or copy the repository's `hugo/` folder into `themes/contact/` and add
+`contact` to `theme`. Then, in a page:
 
 ```markdown
-{{< contact-form >}}            <!-- formulaire "main" -->
-{{< contact-form "devis" >}}
+{{< contact-form >}}            <!-- the "main" form -->
+{{< contact-form "quote" >}}
 ```
 
-Dans un template, utilisez `{{ partial "contact-form.html" (dict "id" "main") }}`.
-Le chemin de l'API se change avec `params.contact.endpoint` (par défaut
+In a template, use `{{ partial "contact-form.html" (dict "id" "main") }}`.
+The API path can be changed with `params.contact.endpoint` (default
 `/api/contact`).
 
-Créez aussi les pages `/merci/` et `/erreur/`. La page d'erreur reçoit
-`?error=<code>&field=<champ>`, si vous voulez afficher un message précis.
+Also create your `/thanks/` and `/error/` pages. The error page receives
+`?error=<code>&field=<field>` if you want to show a specific message.
 
-**Autre générateur ou HTML pur** : le binaire génère exactement le même HTML.
+**Other generators or plain HTML**: the binary prints exactly the same HTML.
 
 ```bash
-docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact render main
+docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main
 ```
 
-Le balisage utilise des classes simples (`contact-form`, `contact-field`,
-`contact-field-<nom>`, `contact-submit`) : stylez-le comme le reste de votre
-site.
+The markup uses plain classes (`contact-form`, `contact-field`,
+`contact-field-<name>`, `contact-submit`): style it like the rest of your site.
 
-## Référence de `forms.toml`
+## `forms.toml` reference
 
-Chaque table de premier niveau définit un formulaire, nommé par son
-identifiant (`a-z`, `0-9`, `-`, `_`).
+Each top-level table defines a form, named by its identifier (`a-z`, `0-9`,
+`-`, `_`).
 
-| Clé | Défaut | Rôle |
+| Key | Default | Purpose |
 |---|---|---|
-| `to` | `CONTACT_TO` | Destinataire(s) : une chaîne ou une liste |
-| `allowed_origins` | `CONTACT_ALLOWED_ORIGINS` | Origines autorisées (`https://exemple.fr`) |
-| `subject` | `Nouveau message (<id>)` | Sujet du mail |
-| `subject_field` | — | Champ ajouté au sujet |
-| `redirect` | page minimale | Redirection après un envoi réussi |
-| `error_redirect` | page minimale | Redirection en cas d'erreur (`?error=…&field=…`) |
-| `token` | `optional` | `required` (JS obligatoire), `optional` (jeton vérifié s'il est présent), `off` |
-| `min_seconds` / `max_seconds` | `3` / `86400` | Âge accepté pour le jeton |
-| `rate_limit` | `5` | Envois max par IP et par heure |
-| `honeypot` | `website` | Nom du champ piège |
-| `submit_label` | `Envoyer` | Texte du bouton |
-| `fields` | nom, email, message | Liste des champs (voir ci-dessous) |
+| `to` | `CONTACT_TO` | Recipient(s): a string or a list |
+| `allowed_origins` | `CONTACT_ALLOWED_ORIGINS` | Allowed origins (`https://example.com`) |
+| `subject` | `Nouveau message (<id>)` | Email subject |
+| `subject_field` | — | Field whose value is appended to the subject |
+| `redirect` | minimal page | Redirect after a successful submission |
+| `error_redirect` | minimal page | Redirect on error (`?error=…&field=…`) |
+| `token` | `optional` | `required` (JavaScript needed), `optional` (checked when present), `off` |
+| `min_seconds` / `max_seconds` | `3` / `86400` | Accepted token age |
+| `rate_limit` | `5` | Max submissions per IP per hour |
+| `honeypot` | `website` | Name of the honeypot field |
+| `submit_label` | `Envoyer` | Button text |
+| `fields` | name, email, message | List of fields (see below) |
 
-Pour chaque champ (`[[<id>.fields]]`) :
+For each field (`[[<id>.fields]]`):
 
-| Clé | Défaut | Rôle |
+| Key | Default | Purpose |
 |---|---|---|
-| `name` | **obligatoire** | Nom du champ (`A-Z a-z 0-9 - _`) |
-| `label` | `name` | Libellé affiché |
+| `name` | **required** | Field name (`A-Z a-z 0-9 - _`) |
+| `label` | `name` | Displayed label |
 | `type` | `text` | `text`, `email`, `textarea`, `tel`, `url`, `select`, `checkbox` |
-| `required` | `false` | Champ obligatoire |
-| `max_length` | 200 (`textarea` : 5000, `email` : 254, `url` : 2048) | Longueur maximale |
-| `placeholder` | — | Texte indicatif |
-| `options` | — | Choix possibles d'un `select` (obligatoire pour ce type) |
+| `required` | `false` | Mandatory field |
+| `max_length` | 200 (`textarea`: 5000, `email`: 254, `url`: 2048) | Maximum length |
+| `placeholder` | — | Placeholder text |
+| `options` | — | Choices of a `select` (required for that type) |
 
-Une clé inconnue est une erreur, ce qui attrape les fautes de frappe dès le
-démarrage. Le premier champ `email` sert de `Reply-To`.
+An unknown key is an error, so typos are caught at startup. The first `email`
+field is used as `Reply-To`.
 
-## Variables d'environnement
+## Environment variables
 
-| Variable | Défaut | Rôle |
+| Variable | Default | Purpose |
 |---|---|---|
-| `SMTP_HOST` | **obligatoire** | Serveur SMTP |
-| `SMTP_SECURITY` | `starttls` | `starttls` (587), `tls` (465), `none` (relais local ou tests uniquement) |
-| `SMTP_PORT` | selon la sécurité | |
-| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | Identifiants (`SMTP_PASSWORD_FILE` pour un secret Docker) |
-| `SMTP_FROM` | `SMTP_USERNAME` | Expéditeur, ex. `Mon site <site@exemple.fr>` |
-| `SMTP_TIMEOUT` | `15` | Délai max en secondes |
-| `CONTACT_TO` | — | Destinataire(s) par défaut, séparés par des virgules |
-| `CONTACT_ALLOWED_ORIGINS` | — | Origines par défaut, séparées par des virgules |
-| `CONTACT_TRUST_PROXY` | `false` | Lire l'IP client dans `X-Forwarded-For`. **À activer derrière un reverse proxy**, sinon tous les visiteurs partagent la même limite |
-| `CONTACT_SECRET` | aléatoire | Clé des jetons, 32 caractères min. (`CONTACT_SECRET_FILE` possible). Sans elle, les jetons expirent au redémarrage |
-| `CONTACT_FORMS` | `/etc/contact/forms.toml` | Chemin de la configuration |
-| `CONTACT_LISTEN` | `0.0.0.0:8080` | Adresse d'écoute |
-| `CONTACT_BASE_PATH` | `/api/contact` | Préfixe des routes |
-| `CONTACT_MAX_BODY` | `16384` | Taille max d'un envoi, en octets |
+| `SMTP_HOST` | **required** | SMTP server |
+| `SMTP_SECURITY` | `starttls` | `starttls` (587), `tls` (465), `none` (local relay or tests only) |
+| `SMTP_PORT` | depends on security | |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | — | Credentials (`SMTP_PASSWORD_FILE` for a Docker secret) |
+| `SMTP_FROM` | `SMTP_USERNAME` | Sender, e.g. `My site <site@example.com>` |
+| `SMTP_TIMEOUT` | `15` | Timeout in seconds |
+| `CONTACT_TO` | — | Default recipient(s), comma-separated |
+| `CONTACT_ALLOWED_ORIGINS` | — | Default origins, comma-separated |
+| `CONTACT_TRUST_PROXY` | `false` | Read the client IP from `X-Forwarded-For`. **Enable it behind a reverse proxy**, otherwise all visitors share one rate limit |
+| `CONTACT_SECRET` | random | Token key, at least 32 characters (`CONTACT_SECRET_FILE` also works). Without it, tokens expire on restart |
+| `CONTACT_FORMS` | `/etc/contact/forms.toml` | Configuration path |
+| `CONTACT_LISTEN` | `0.0.0.0:8080` | Listen address |
+| `CONTACT_BASE_PATH` | `/api/contact` | Route prefix |
+| `CONTACT_MAX_BODY` | `16384` | Maximum submission size, in bytes |
 
-## Commandes
+## Commands
 
 ```
-contact [serve]              démarre le service
-contact check                vérifie la configuration et la connexion SMTP
-contact render [FORM]        affiche le HTML d'un formulaire
-contact healthcheck          utilisé par le HEALTHCHECK Docker
+contact [serve]              start the service
+contact check                check the configuration and the SMTP connection
+contact render [FORM]        print a form's HTML
+contact healthcheck          used by the Docker HEALTHCHECK
 ```
 
 ## API
 
-| Route | Rôle |
+| Route | Purpose |
 |---|---|
-| `POST /api/contact/<form>` | Envoi (`application/x-www-form-urlencoded`). Répond par une redirection 303, ou en JSON avec `Accept: application/json` : `{"ok":true}` / `{"ok":false,"error":"…","field":"…"}` |
-| `GET /api/contact/<form>/token` | Jeton anti-spam, `{"token":"…"}` |
+| `POST /api/contact/<form>` | Submission (`application/x-www-form-urlencoded`). Answers with a 303 redirect, or JSON with `Accept: application/json`: `{"ok":true}` / `{"ok":false,"error":"…","field":"…"}` |
+| `GET /api/contact/<form>/token` | Anti-spam token, `{"token":"…"}` |
 | `GET /healthz` | `ok` |
 
-Codes d'erreur : `unknown_form`, `forbidden_origin`, `rate_limited`,
+Error codes: `unknown_form`, `forbidden_origin`, `rate_limited`,
 `unsupported_content_type`, `missing_field`, `unknown_field`,
 `duplicate_field`, `too_long`, `invalid_characters`, `invalid_email`,
 `invalid_url`, `invalid_tel`, `invalid_choice`, `token_missing`,
 `token_invalid`, `too_fast`, `token_expired`, `send_failed`.
 
-## Sécurité
+## Security
 
-- **Liste blanche stricte des champs**, avec limites de longueur et refus des
-  caractères de contrôle et des caractères bidirectionnels. Les retours à la
-  ligne ne sont acceptés que dans un `textarea`, ce qui empêche toute
-  injection d'en-têtes mail.
-- **Vérification de l'en-tête `Origin`** (à défaut `Referer`) contre les
-  origines autorisées.
-- **Champ piège** : un champ invisible. S'il est rempli, le service répond
-  comme si l'envoi avait réussi, mais n'envoie rien.
-- **Jeton HMAC-SHA256** lié au formulaire, valable de `min_seconds` à
-  `max_seconds` après l'affichage. Il est récupéré par un petit script
-  facultatif (moins de 1 Ko).
-- **Limite d'envois par IP en mémoire.** Les IPv6 sont regroupées par /64, et
-  la table est bornée pour résister aux attaques.
-- **Les redirections ne viennent que de la configuration**, jamais de la
-  requête, et aucun texte fourni par le client n'est renvoyé.
-- **Conteneur durci** : `scratch`, utilisateur non-root, système de fichiers
-  en lecture seule, aucune capacité Linux.
+- **Strict field allow-list**, with length limits and rejection of control
+  and bidirectional characters. Line breaks are only accepted in a
+  `textarea`, which rules out email header injection.
+- **`Origin` header check** (falling back to `Referer`) against the allowed
+  origins.
+- **Honeypot**: an invisible field. If it is filled in, the service answers
+  as if the submission succeeded, but sends nothing.
+- **HMAC-SHA256 token** bound to the form, valid from `min_seconds` to
+  `max_seconds` after the page was displayed. It is fetched by a small,
+  optional script (under 1 KB).
+- **In-memory per-IP rate limit.** IPv6 addresses are grouped by /64, and the
+  table is bounded to withstand attacks.
+- **Redirects only come from the configuration**, never from the request,
+  and no client-supplied text is ever echoed back.
+- **Hardened container**: `scratch`, non-root user, read-only file system, no
+  Linux capabilities.
 
-## Développement
+## Versions
+
+The project follows [Semantic Versioning](https://semver.org/). Each release
+publishes a `vX.Y.Z` git tag and images for amd64 and arm64:
+
+| Image tag | Tracks |
+|---|---|
+| `X.Y.Z` | exactly that version |
+| `X.Y` | patch releases of X.Y (**recommended**) |
+| `X` | compatible releases of X (from 1.0 on) |
+| `latest` | the latest release, breaking changes included |
+
+The Hugo module is versioned with `hugo/vX.Y.Z` tags. Changes are listed in
+the [CHANGELOG](CHANGELOG.md), and the release process is described in
+[RELEASING.md](RELEASING.md).
+
+## Development
 
 ```bash
-cargo test                  # tests unitaires et d'intégration HTTP (faux SMTP, horloge contrôlée)
-tests/hugo_parity.sh        # le partial Hugo et `contact render` produisent le même HTML
-tests/e2e/run.sh            # Caddy + contact + Mailpit dans Docker, parcours complets
-KEEP=1 tests/e2e/run.sh     # laisse tourner : site sur :8088, Mailpit sur :8025
+cargo test                  # unit and HTTP integration tests (fake SMTP, controlled clock)
+tests/hugo_parity.sh        # the Hugo partial and `contact render` output the same HTML
+tests/e2e/run.sh            # Caddy + contact + Mailpit in Docker, full flows
+KEEP=1 tests/e2e/run.sh     # keep it running: site on :8088, Mailpit on :8025
 ```
 
-Organisation du code (`src/`) :
+CI (GitHub Actions) runs all of the above on every pull request, against
+Hugo 0.156 and the latest Hugo. The "CI OK" check must pass before merging.
 
-| Module | Rôle |
+Code layout (`src/`):
+
+| Module | Role |
 |---|---|
-| `forms` | modèle et validation de `forms.toml` |
-| `settings` | lecture de l'environnement (trait `Env`, testable) |
-| `service` | cas d'usage « recevoir un message », indépendant du HTTP |
-| `validate`, `token`, `ratelimit`, `origin` | règles anti-abus, chacune isolée |
-| `mail` | composition du mail et transport (trait `MailSender`) |
-| `clock` | temps injectable (trait `Clock`) |
-| `http` | adaptation axum : requêtes vers le service, résultats vers les réponses |
-| `render` | génération du HTML |
+| `forms` | `forms.toml` model and validation |
+| `settings` | environment reading (`Env` trait, testable) |
+| `service` | the "receive a message" use case, independent of HTTP |
+| `validate`, `token`, `ratelimit`, `origin` | anti-abuse rules, each on its own |
+| `mail` | email composition and transport (`MailSender` trait) |
+| `clock` | injectable time (`Clock` trait) |
+| `http` | axum adapter: requests to the service, results to responses |
+| `render` | HTML generation |
 
-## Licence
+## License
 
-Au choix :
+Licensed under either of:
 
-- licence Apache, version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) ;
-- licence MIT ([LICENSE-MIT](LICENSE-MIT)).
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE));
+- MIT license ([LICENSE-MIT](LICENSE-MIT)),
 
-Sauf mention contraire explicite, toute contribution soumise pour inclusion
-dans ce projet, au sens de la licence Apache-2.0, est placée sous cette même
-double licence, sans condition supplémentaire.
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in this project, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.

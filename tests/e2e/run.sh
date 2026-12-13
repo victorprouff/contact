@@ -12,7 +12,14 @@ site="http://localhost:8088"
 mailpit="http://localhost:8025"
 compose=(docker compose -f "$here/compose.yml")
 
-cleanup() { [ "${KEEP:-0}" = 1 ] || "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1; }
+cleanup() {
+  local status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "--- journaux du service ---"
+    "${compose[@]}" logs --no-color contact 2>/dev/null | tail -50 || true
+  fi
+  [ "${KEEP:-0}" = 1 ] || "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1
+}
 trap cleanup EXIT
 
 docker build -q -t contact:dev "$root" >/dev/null
@@ -61,4 +68,8 @@ expect "6e envoi dans l'heure → 429" "303 $site/erreur/?error=rate_limited" \
 expect "conteneur en bonne santé" healthy "$(docker inspect -f '{{.State.Health.Status}}' contact-e2e-contact-1 2>/dev/null || echo starting)"
 echo "mémoire : $(docker stats --no-stream --format '{{.MemUsage}}' contact-e2e-contact-1)"
 
-[ "$failures" -eq 0 ] && echo "tous les tests e2e passent" || { echo "$failures échec(s)"; exit 1; }
+if [ "$failures" -ne 0 ]; then
+  echo "$failures échec(s)"
+  exit 1
+fi
+echo "tous les tests e2e passent"

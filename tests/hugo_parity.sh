@@ -46,7 +46,7 @@ check() {  # check <nom du cas> <fichier forms.toml ou vide> <ids…>
       echo "ok   $name/$id"
     else
       echo "DIFF $name/$id"
-      diff <(sed 's/></>\n</g' <<<"$expected") <(sed 's/></>\n</g' <<<"$actual") || true
+      diff <(echo "${expected//></>$'\n'<}") <(echo "${actual//></>$'\n'<}") || true
       status=1
     fi
   done

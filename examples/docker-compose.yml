@@ -17,7 +17,7 @@ services:
     depends_on: [contact]
 
   contact:
-    image: ghcr.io/victorprouff/contact:latest   # ou `build: ./contact`
+    image: ghcr.io/victorprouff/contact:0.1   # ou `build: ./contact`
     restart: unless-stopped
     env_file: .env.contact
     volumes:
