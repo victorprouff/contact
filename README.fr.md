@@ -82,23 +82,31 @@ l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
 
 ### 4. Intégrer le formulaire au site
 
-**Hugo (0.156 ou plus)** : importez le module…
+#### 4a. Installer le composant Hugo (choisir **une** option)
+
+Nécessite Hugo 0.156 ou plus.
+
+**Option 1 : module Hugo.** Il faut [Go](https://go.dev/dl/) et Git, sur
+votre machine et là où le site est construit (l'image officielle
+`ghcr.io/gohugoio/hugo` contient les deux). Votre site doit lui-même être un
+module Hugo, c'est-à-dire avoir un fichier `go.mod` ; si ce n'est pas le cas,
+initialisez-le une fois :
+
+```bash
+hugo mod init github.com/<vous>/<votre-site>
+```
+
+Ajoutez ensuite dans `hugo.toml` :
 
 ```toml
-# hugo.toml
 [module]
   [[module.imports]]
     path = "github.com/victorprouff/contact/hugo"
 ```
 
-Votre site doit lui-même être un module Hugo, c'est-à-dire avoir un fichier
-`go.mod`. Si ce n'est pas le cas, initialisez-le une fois. Il faut pour cela
-[Go](https://go.dev/dl/) et Git, y compris sur la machine ou l'image qui
-construit le site ; l'image officielle `ghcr.io/gohugoio/hugo` contient les
-deux :
+puis fixez une version :
 
 ```bash
-hugo mod init github.com/<vous>/<votre-site>
 hugo mod get github.com/victorprouff/contact/hugo@v0.1.0
 ```
 
@@ -112,21 +120,34 @@ Commitez `go.mod` et `go.sum`. Pour passer à une version plus récente, relance
 > qu'un minimum et votre site ne contient pas de code Go : si la machine qui
 > construit le site a un Go plus ancien, baissez-la (par exemple `go 1.22`).
 
-…ou copiez le dossier `hugo/` du dépôt dans `themes/contact/` et ajoutez
-`contact` à `theme`. Ensuite, dans une page :
+**Option 2 : copier les fichiers.** Pas besoin de Go. Copiez le *contenu* du
+dossier `hugo/` de ce dépôt dans `themes/contact/` de votre site (vous devez
+obtenir `themes/contact/layouts/…`), puis ajoutez `contact` à `theme`, à côté
+de votre thème actuel si vous en avez un :
+
+```toml
+theme = ["votre-theme", "contact"]
+```
+
+#### 4b. Insérer le formulaire (dans les deux cas)
+
+Dans n'importe quelle page :
 
 ```markdown
 {{< contact-form >}}            <!-- formulaire "main" -->
-{{< contact-form "devis" >}}
+{{< contact-form "devis" >}}    <!-- un autre formulaire de forms.toml -->
 ```
 
-Dans un template, utilisez `{{ partial "contact-form.html" (dict "id" "main") }}`.
+Ou dans un template : `{{ partial "contact-form.html" (dict "id" "main") }}`.
 Le chemin de l'API se change avec `params.contact.endpoint` (par défaut
 `/api/contact`).
 
-Créez aussi les pages `/merci/` et `/erreur/`. La page d'erreur reçoit
-`?error=<code>&field=<champ>` ; placez-y le shortcode `contact-error` pour
-afficher un message adapté à l'erreur :
+#### 4c. Créer les pages de résultat (dans les deux cas)
+
+Créez les pages utilisées par `redirect` et `error_redirect`, par exemple
+`content/merci.md` et `content/erreur.md`. La page d'erreur reçoit
+`?error=<code>&field=<champ>`. Avec Hugo, placez-y le shortcode
+`contact-error` pour afficher un message adapté à l'erreur :
 
 ```markdown
 {{< contact-error >}}            <!-- erreurs du formulaire "main" -->
@@ -152,7 +173,10 @@ rate_limited = "Vous avez envoyé beaucoup de messages : réessayez dans une heu
 Les clés possibles sont les codes d'erreur (voir « API »), plus `_fallback`
 (message par défaut) et `_field` (libellé utilisé pour un champ inconnu).
 
-**Autre générateur ou HTML pur** : le binaire génère exactement le même HTML.
+#### Autre générateur ou HTML pur
+
+Sautez 4a et 4b : le binaire affiche exactement le même HTML, à coller dans
+votre page. Faites ensuite 4c.
 
 ```bash
 docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main

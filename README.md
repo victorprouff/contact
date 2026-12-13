@@ -84,22 +84,30 @@ API share the same domain, so there is no CORS to configure.
 
 ### 4. Add the form to your site
 
-**Hugo (0.156 or later)**: import the module…
+#### 4a. Install the Hugo component (pick **one** option)
+
+Requires Hugo 0.156 or later.
+
+**Option 1: Hugo module.** This needs [Go](https://go.dev/dl/) and Git, on
+your machine and on whatever builds the site (the official
+`ghcr.io/gohugoio/hugo` image has both). Your site must itself be a Hugo
+module, that is have a `go.mod` file; if it doesn't, initialise it once:
+
+```bash
+hugo mod init github.com/<you>/<your-site>
+```
+
+Then add to `hugo.toml`:
 
 ```toml
-# hugo.toml
 [module]
   [[module.imports]]
     path = "github.com/victorprouff/contact/hugo"
 ```
 
-Your site must itself be a Hugo module, that is have a `go.mod` file. If it
-doesn't, initialise it once (this needs [Go](https://go.dev/dl/) and Git,
-also on the machine or image that builds the site; the official
-`ghcr.io/gohugoio/hugo` image has both):
+and pin a version:
 
 ```bash
-hugo mod init github.com/<you>/<your-site>
 hugo mod get github.com/victorprouff/contact/hugo@v0.1.0
 ```
 
@@ -113,21 +121,34 @@ the new version.
 > only a minimum and your site holds no Go code: if the machine that builds the
 > site has an older Go, lower it (for example `go 1.22`).
 
-…or copy the repository's `hugo/` folder into `themes/contact/` and add
-`contact` to `theme`. Then, in a page:
+**Option 2: copy the files.** No Go needed. Copy the *contents* of this
+repository's `hugo/` folder into your site's `themes/contact/` (you should
+end up with `themes/contact/layouts/…`), then add `contact` to `theme`,
+next to your current theme if you have one:
+
+```toml
+theme = ["your-theme", "contact"]
+```
+
+#### 4b. Insert the form (both options)
+
+In any page:
 
 ```markdown
 {{< contact-form >}}            <!-- the "main" form -->
-{{< contact-form "quote" >}}
+{{< contact-form "quote" >}}    <!-- another form from forms.toml -->
 ```
 
-In a template, use `{{ partial "contact-form.html" (dict "id" "main") }}`.
+Or in a template: `{{ partial "contact-form.html" (dict "id" "main") }}`.
 The API path can be changed with `params.contact.endpoint` (default
 `/api/contact`).
 
-Also create your `/thanks/` and `/error/` pages. The error page receives
-`?error=<code>&field=<field>`; put the `contact-error` shortcode in it to show
-a message matching the error:
+#### 4c. Create the result pages (both options)
+
+Create the pages used by `redirect` and `error_redirect`, for example
+`content/thanks.md` and `content/error.md`. The error page receives
+`?error=<code>&field=<field>`. With Hugo, put the `contact-error` shortcode in
+it to show a message matching the error:
 
 ```markdown
 {{< contact-error >}}            <!-- errors of the "main" form -->
@@ -135,9 +156,9 @@ a message matching the error:
 ```
 
 It shows, for example, "Le champ « Email » est obligatoire…", using the
-field's `label` from `forms.toml`. The page being static, a small script picks the message;
-without JavaScript, or for an unexpected error, a generic message stays.
-Nothing from the URL is displayed as is.
+field's `label` from `forms.toml`. The page being static, a small script picks
+the message; without JavaScript, or for an unexpected error, a generic message
+stays. Nothing from the URL is displayed as is.
 
 Messages are in French by default. Override any of them in your site
 configuration (`{field}` is replaced by the field's label):
@@ -161,7 +182,10 @@ token_invalid = "Reload the form page, then send it again."
 send_failed = "A technical problem prevented sending. Try again later."
 ```
 
-**Other generators or plain HTML**: the binary prints exactly the same HTML.
+#### Other generators or plain HTML
+
+Skip 4a and 4b: the binary prints exactly the same HTML, which you paste into
+your page. Then do 4c.
 
 ```bash
 docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main
