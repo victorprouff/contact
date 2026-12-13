@@ -22,7 +22,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker build -q -t contact:dev "$root" >/dev/null
+# La CI construit l'image elle-même, avec cache (CONTACT_E2E_SKIP_BUILD=1).
+if [ -z "${CONTACT_E2E_SKIP_BUILD:-}" ]; then
+  docker build -q -t contact:dev "$root" >/dev/null
+fi
 hugo --quiet --source "$here/site" --destination "$here/site/public" --cleanDestinationDir
 "${compose[@]}" up -d --wait >/dev/null 2>&1 || "${compose[@]}" up -d
 for _ in $(seq 30); do curl -fs "$site/contact/" >/dev/null && break; sleep 0.5; done
