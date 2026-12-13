@@ -3,6 +3,7 @@ name = "contact"
 version = "0.1.0"
 edition = "2024"
 description = "Petit service de formulaire de contact pour sites statiques (relais SMTP)"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]

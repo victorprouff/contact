@@ -232,3 +232,14 @@ Organisation du code (`src/`) :
 | `clock` | temps injectable (trait `Clock`) |
 | `http` | adaptation axum : requêtes vers le service, résultats vers les réponses |
 | `render` | génération du HTML |
+
+## Licence
+
+Au choix :
+
+- licence Apache, version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) ;
+- licence MIT ([LICENSE-MIT](LICENSE-MIT)).
+
+Sauf mention contraire explicite, toute contribution soumise pour inclusion
+dans ce projet, au sens de la licence Apache-2.0, est placée sous cette même
+double licence, sans condition supplémentaire.
