@@ -2,6 +2,7 @@ target
 .git
 examples
 hugo
+!hugo/assets/contact-form.css
 tests
 *.md
 LICENSE-*

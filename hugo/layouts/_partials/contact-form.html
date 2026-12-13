@@ -4,6 +4,10 @@
 
   Contexte : dict "id" (défaut "main") et "base" (défaut params.contact.endpoint,
   sinon "/api/contact").
+
+  Style par défaut : assets/contact-form.css, inclus sauf si
+  params.contact.style = false. Un site peut le remplacer par son propre
+  assets/contact-form.css.
 */ -}}
 {{- $id := .id | default "main" -}}
 {{- $base := .base | default site.Params.contact.endpoint | default "/api/contact" -}}
@@ -20,6 +24,10 @@
 {{- $maxByType := dict "textarea" 5000 "email" 254 "url" 2048 -}}
 {{- $honeypot := $form.honeypot | default "website" -}}
 {{- $action := printf "%s/%s" $base $id -}}
+{{- if ne site.Params.contact.style false -}}
+{{- with resources.Get "contact-form.css" }}<style>{{ .Content | safeCSS }}</style>
+{{ end -}}
+{{- end -}}
 <form class="contact-form" method="post" action="{{ $action }}" data-contact-token="{{ $action }}/token">
 {{ range $fields -}}
 {{- $type := .type | default "text" -}}

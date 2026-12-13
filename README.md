@@ -215,8 +215,27 @@ your page. Then do 4c.
 docker run --rm --mount type=bind,src="$PWD/data/forms.toml",dst=/etc/contact/forms.toml,readonly ghcr.io/victorprouff/contact:0.1 render main
 ```
 
+#### Styling
+
+The form comes with a light default style: centred, at most 36rem wide,
+full-width fields, and colours inherited from your site (so it works on dark
+themes). Every rule is wrapped in `:where()`, so it has zero specificity:
+any rule of your own wins. To tweak it, set its variables:
+
+```css
+.contact-form { --contact-accent: #e11d48; --contact-radius: 0; max-width: 48rem; }
+```
+
+To drop it entirely, use `contact render main --no-style`, or with Hugo:
+
+```toml
+[params.contact]
+  style = false
+```
+
+With Hugo, you can also replace it with your own `assets/contact-form.css`.
 The markup uses plain classes (`contact-form`, `contact-field`,
-`contact-field-<name>`, `contact-submit`): style it like the rest of your site.
+`contact-field-<name>`, `contact-submit`).
 
 ## `forms.toml` reference
 

@@ -206,9 +206,28 @@ votre page. Faites ensuite 4c.
 docker run --rm --mount type=bind,src="$PWD/data/forms.toml",dst=/etc/contact/forms.toml,readonly ghcr.io/victorprouff/contact:0.1 render main
 ```
 
-Le balisage utilise des classes simples (`contact-form`, `contact-field`,
-`contact-field-<nom>`, `contact-submit`) : stylez-le comme le reste de votre
-site.
+#### Apparence
+
+Le formulaire a un style par défaut léger : centré, 36rem de large au plus,
+champs sur toute la largeur, couleurs reprises du site (il fonctionne donc
+avec un thème sombre). Toutes ses règles sont dans `:where()`, donc de
+spécificité nulle : n'importe quelle règle de votre site l'emporte. Pour
+l'ajuster, changez ses variables :
+
+```css
+.contact-form { --contact-accent: #e11d48; --contact-radius: 0; max-width: 48rem; }
+```
+
+Pour vous en passer, utilisez `contact render main --no-style`, ou avec Hugo :
+
+```toml
+[params.contact]
+  style = false
+```
+
+Avec Hugo, vous pouvez aussi le remplacer par votre propre
+`assets/contact-form.css`. Le balisage utilise des classes simples
+(`contact-form`, `contact-field`, `contact-field-<nom>`, `contact-submit`).
 
 ## Référence de `forms.toml`
 

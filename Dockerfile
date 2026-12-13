@@ -12,6 +12,8 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs && touch src/lib.rs \
     && rm -rf src
 
 COPY src ./src
+# Style par défaut, partagé avec le module Hugo (include_str! dans render.rs).
+COPY hugo/assets/contact-form.css ./hugo/assets/
 # Version affichée par `contact --version`, fournie par le workflow de release.
 ARG VERSION=dev
 RUN touch src/main.rs src/lib.rs && CONTACT_VERSION="$VERSION" cargo build --release --locked
