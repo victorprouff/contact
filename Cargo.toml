@@ -1,6 +1,7 @@
 [package]
 name = "contact"
-version = "0.1.0"
+# La version publiée vient du tag git (voir RELEASING.md), pas d'ici.
+version = "0.0.0"
 edition = "2024"
 description = "Petit service de formulaire de contact pour sites statiques (relais SMTP)"
 license = "MIT OR Apache-2.0"

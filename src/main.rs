@@ -29,6 +29,13 @@ Configuration : forms.toml (CONTACT_FORMS) + variables d'environnement.
 Voir le README.
 ";
 
+/// Version publiée : injectée au build par le workflow de release à partir du
+/// tag git (`CONTACT_VERSION`), seule source de vérité. « dev » sinon.
+const VERSION: &str = match option_env!("CONTACT_VERSION") {
+    Some(v) => v,
+    None => "dev",
+};
+
 const PURGE_INTERVAL: Duration = Duration::from_secs(600);
 
 fn main() -> ExitCode {
@@ -43,7 +50,7 @@ fn main() -> ExitCode {
             Ok(())
         }
         Some("-V" | "--version" | "version") => {
-            println!("contact {}", env!("CARGO_PKG_VERSION"));
+            println!("contact {}", VERSION);
             Ok(())
         }
         Some(other) => Err(format!("commande inconnue : {other}\n\n{USAGE}")),
@@ -94,7 +101,7 @@ fn serve() -> Result<(), String> {
             .map_err(|e| format!("écoute sur {} : {e}", settings.listen))?;
         eprintln!(
             "contact {} à l'écoute sur {} — formulaires : {} (sous {})",
-            env!("CARGO_PKG_VERSION"),
+            VERSION,
             settings.listen,
             names.join(", "),
             settings.base_path

@@ -225,9 +225,10 @@ publishes a `vX.Y.Z` git tag and images for amd64 and arm64:
 | `X` | compatible releases of X (from 1.0 on) |
 | `latest` | the latest release, breaking changes included |
 
-The Hugo module is versioned with `hugo/vX.Y.Z` tags. Changes are listed in
-the [CHANGELOG](CHANGELOG.md), and the release process is described in
-[RELEASING.md](RELEASING.md).
+The Hugo module is versioned with `hugo/vX.Y.Z` tags. Changes are listed on
+the [releases page](https://github.com/victorprouff/contact/releases). Releases
+are published with one click from GitHub Actions (see
+[RELEASING.md](RELEASING.md)).
 
 ## Development
 

@@ -1,13 +1,51 @@
 # Releasing
 
-Versions follow [Semantic Versioning](https://semver.org/). The version lives
-in one place, `Cargo.toml`. Each release has:
+Releases are made from GitHub, with one click. Nothing runs locally.
 
-- a git tag `vX.Y.Z` (and `hugo/vX.Y.Z` for the Hugo module, added
-  automatically);
-- Docker images `ghcr.io/victorprouff/contact:X.Y.Z`, `:X.Y`, `:X` (from 1.0
-  on) and `:latest`, for `linux/amd64` and `linux/arm64`;
-- a GitHub release whose notes come from `CHANGELOG.md`.
+## Make a release
+
+1. Open **Actions → Release → Run workflow** (on `main`).
+2. Pick the kind of release:
+   - `patch`: bug fixes only (`1.2.3` → `1.2.4`);
+   - `minor`: new compatible features (`1.2.3` → `1.3.0`);
+   - `major`: breaking changes (`1.2.3` → `2.0.0`).
+
+   For the very first release, pick `minor` to get `0.1.0`.
+3. Click **Run workflow**.
+
+The workflow then:
+
+1. computes the next version from the latest `vX.Y.Z` tag;
+2. runs the whole CI again;
+3. builds the image natively for `linux/amd64` and `linux/arm64`, with the
+   version embedded (`contact --version`);
+4. publishes `ghcr.io/victorprouff/contact:X.Y.Z`, `:X.Y`, `:X` (from 1.0
+   on) and `:latest`;
+5. creates the `vX.Y.Z` tag and the GitHub release;
+6. tags the Hugo module `hugo/vX.Y.Z`.
+
+If any step fails, nothing is tagged: fix the problem and run it again.
+
+## The version
+
+The git tag is the **single source of truth**. `Cargo.toml` stays at
+`0.0.0`, and a local build reports `contact dev`.
+
+## Release notes
+
+Release notes are generated from the titles of the pull requests merged since
+the previous release, grouped by label (see [.github/release.yml](.github/release.yml)):
+
+| Label | Section |
+|---|---|
+| `breaking` | ⚠️ Breaking changes |
+| `enhancement` | ✨ New features |
+| `bug` | 🐛 Bug fixes |
+| `documentation` | 📝 Documentation |
+| `skip-changelog` | left out |
+| anything else | Other changes |
+
+So: give pull requests a clear title and the right label.
 
 ## What is a breaking change?
 
@@ -21,33 +59,6 @@ depends on:
   since users style it;
 - CLI commands.
 
-Removing or changing any of these is a **major** change (a **minor** one while
-the version is `0.x`). Adding something compatible is a **minor** change; a fix
-is a **patch**.
-
-## Steps
-
-1. While working, add entries under `## [Unreleased]` in `CHANGELOG.md`, in
-   the same pull request as the change.
-2. Prepare the release. This creates a `release/vX.Y.Z` branch that bumps
-   `Cargo.toml` and `Cargo.lock` and dates the changelog section:
-
-   ```bash
-   scripts/release.sh prepare X.Y.Z
-   git push -u origin release/vX.Y.Z
-   gh pr create --fill
-   ```
-
-3. Merge the pull request once CI passes.
-4. Tag the merged commit:
-
-   ```bash
-   scripts/release.sh tag X.Y.Z
-   ```
-
-   The `Release` workflow checks that the tag matches `Cargo.toml` and the
-   changelog, runs the whole CI again, publishes the multi-architecture image,
-   tags the Hugo module and creates the GitHub release.
-
-A version with a suffix (`X.Y.Z-rc.1`) is published as a pre-release: only the
-exact image tag is pushed, not `latest`.
+Removing or changing any of these is a breaking change: label the pull
+request `breaking` and release it as `major` (or `minor` while the version is
+`0.x`). Adding something compatible is a `minor` release; a fix is a `patch`.

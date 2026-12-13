@@ -226,8 +226,9 @@ version publie un tag git `vX.Y.Z` et des images pour amd64 et arm64 :
 | `latest` | la dernière version, y compris les changements incompatibles |
 
 Le module Hugo est versionné avec des tags `hugo/vX.Y.Z`. Les changements sont
-listés dans le [CHANGELOG](CHANGELOG.md), et la procédure de publication est
-décrite dans [RELEASING.md](RELEASING.md).
+listés sur la [page des releases](https://github.com/victorprouff/contact/releases).
+Une release se publie en un clic depuis GitHub Actions (voir
+[RELEASING.md](RELEASING.md), en anglais).
 
 ## Développement
 
