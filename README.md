@@ -84,31 +84,52 @@ API share the same domain, so there is no CORS to configure.
 
 ### 4. Add the form to your site
 
-**Hugo (0.156 or later)**: import the module…
+#### 4a. Install the Hugo component (pick **one** option)
+
+Requires Hugo 0.156 or later.
+
+**Option 1: Hugo module.** This needs [Go](https://go.dev/dl/) installed, and
+your site must already be a Hugo module (otherwise run
+`hugo mod init github.com/you/your-site` once). Then add to `hugo.toml`:
 
 ```toml
-# hugo.toml
 [module]
   [[module.imports]]
     path = "github.com/victorprouff/contact/hugo"
 ```
 
-…or copy the repository's `hugo/` folder into `themes/contact/` and add
-`contact` to `theme`. Then, in a page:
+**Option 2: copy the files.** No Go needed. Copy the *contents* of this
+repository's `hugo/` folder into your site's `themes/contact/` (you should
+end up with `themes/contact/layouts/…`), then add `contact` to `theme`,
+next to your current theme if you have one:
+
+```toml
+theme = ["your-theme", "contact"]
+```
+
+#### 4b. Insert the form (both options)
+
+In any page:
 
 ```markdown
 {{< contact-form >}}            <!-- the "main" form -->
-{{< contact-form "quote" >}}
+{{< contact-form "quote" >}}    <!-- another form from forms.toml -->
 ```
 
-In a template, use `{{ partial "contact-form.html" (dict "id" "main") }}`.
+Or in a template: `{{ partial "contact-form.html" (dict "id" "main") }}`.
 The API path can be changed with `params.contact.endpoint` (default
 `/api/contact`).
 
-Also create your `/thanks/` and `/error/` pages. The error page receives
+#### 4c. Create the result pages (both options)
+
+Create the pages used by `redirect` and `error_redirect`, for example
+`content/thanks.md` and `content/error.md`. The error page receives
 `?error=<code>&field=<field>` if you want to show a specific message.
 
-**Other generators or plain HTML**: the binary prints exactly the same HTML.
+#### Other generators or plain HTML
+
+Skip 4a and 4b: the binary prints exactly the same HTML, which you paste into
+your page. Then do 4c.
 
 ```bash
 docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main

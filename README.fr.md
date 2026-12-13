@@ -82,31 +82,52 @@ l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
 
 ### 4. Intégrer le formulaire au site
 
-**Hugo (0.156 ou plus)** : importez le module…
+#### 4a. Installer le composant Hugo (choisir **une** option)
+
+Nécessite Hugo 0.156 ou plus.
+
+**Option 1 : module Hugo.** Il faut que [Go](https://go.dev/dl/) soit
+installé et que votre site soit déjà un module Hugo (sinon, lancez une fois
+`hugo mod init github.com/vous/votre-site`). Ajoutez ensuite dans `hugo.toml` :
 
 ```toml
-# hugo.toml
 [module]
   [[module.imports]]
     path = "github.com/victorprouff/contact/hugo"
 ```
 
-…ou copiez le dossier `hugo/` du dépôt dans `themes/contact/` et ajoutez
-`contact` à `theme`. Ensuite, dans une page :
+**Option 2 : copier les fichiers.** Pas besoin de Go. Copiez le *contenu* du
+dossier `hugo/` de ce dépôt dans `themes/contact/` de votre site (vous devez
+obtenir `themes/contact/layouts/…`), puis ajoutez `contact` à `theme`, à côté
+de votre thème actuel si vous en avez un :
+
+```toml
+theme = ["votre-theme", "contact"]
+```
+
+#### 4b. Insérer le formulaire (dans les deux cas)
+
+Dans n'importe quelle page :
 
 ```markdown
 {{< contact-form >}}            <!-- formulaire "main" -->
-{{< contact-form "devis" >}}
+{{< contact-form "devis" >}}    <!-- un autre formulaire de forms.toml -->
 ```
 
-Dans un template, utilisez `{{ partial "contact-form.html" (dict "id" "main") }}`.
+Ou dans un template : `{{ partial "contact-form.html" (dict "id" "main") }}`.
 Le chemin de l'API se change avec `params.contact.endpoint` (par défaut
 `/api/contact`).
 
-Créez aussi les pages `/merci/` et `/erreur/`. La page d'erreur reçoit
+#### 4c. Créer les pages de résultat (dans les deux cas)
+
+Créez les pages utilisées par `redirect` et `error_redirect`, par exemple
+`content/merci.md` et `content/erreur.md`. La page d'erreur reçoit
 `?error=<code>&field=<champ>`, si vous voulez afficher un message précis.
 
-**Autre générateur ou HTML pur** : le binaire génère exactement le même HTML.
+#### Autre générateur ou HTML pur
+
+Sautez 4a et 4b : le binaire affiche exactement le même HTML, à coller dans
+votre page. Faites ensuite 4c.
 
 ```bash
 docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main
