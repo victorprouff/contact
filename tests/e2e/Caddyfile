@@ -1,0 +1,9 @@
+:80 {
+	handle /api/contact/* {
+		reverse_proxy contact:8080
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}

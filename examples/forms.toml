@@ -1,0 +1,60 @@
+# Définition des formulaires. Ce fichier ne contient aucun secret : placez-le
+# dans le dépôt du site, sous data/forms.toml, pour que Hugo le lise aussi.
+#
+# Chaque table de premier niveau est un formulaire, appelé par son identifiant
+# ({{< contact-form "main" >}}, POST /api/contact/main).
+
+# Formulaire minimal : sans `fields`, on obtient nom + email + message.
+# Sans `to` ni `allowed_origins`, on utilise CONTACT_TO et
+# CONTACT_ALLOWED_ORIGINS (pratique pour ne pas publier d'adresse).
+[main]
+subject = "Nouveau message depuis le site"
+redirect = "/merci/"
+error_redirect = "/erreur/"
+
+# Formulaire plus complet.
+[devis]
+to = "devis@exemple.fr"
+allowed_origins = ["https://exemple.fr", "https://www.exemple.fr"]
+subject = "Demande de devis"
+subject_field = "projet"    # ajouté au sujet du mail
+redirect = "/merci/"
+error_redirect = "/erreur/"
+submit_label = "Demander un devis"
+token = "optional"          # required | optional | off
+rate_limit = 3              # envois max par IP et par heure
+
+[[devis.fields]]
+name = "nom"
+label = "Nom"
+required = true
+
+[[devis.fields]]
+name = "email"
+label = "Email"
+type = "email"              # le premier champ email sert de Reply-To
+required = true
+
+[[devis.fields]]
+name = "projet"
+label = "Votre projet en quelques mots"
+required = true
+max_length = 100
+
+[[devis.fields]]
+name = "budget"
+label = "Budget"
+type = "select"
+options = ["Moins de 1 000 €", "1 000 à 5 000 €", "Plus de 5 000 €"]
+
+[[devis.fields]]
+name = "message"
+label = "Détails"
+type = "textarea"
+required = true
+
+[[devis.fields]]
+name = "rgpd"
+label = "J'accepte que mes données soient utilisées pour me recontacter"
+type = "checkbox"
+required = true

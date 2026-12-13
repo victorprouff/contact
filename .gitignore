@@ -1,0 +1,4 @@
+/target
+.env
+/tests/e2e/site/public
+/tests/e2e/site/.hugo_build.lock

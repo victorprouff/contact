@@ -1,0 +1,10 @@
+exemple.fr {
+	# Le formulaire et l'API sont sur le même domaine : pas de CORS.
+	handle /api/contact/* {
+		reverse_proxy contact:8080
+	}
+	handle {
+		root * /srv
+		file_server
+	}
+}

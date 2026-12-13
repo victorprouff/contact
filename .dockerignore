@@ -1,0 +1,7 @@
+target
+.git
+examples
+hugo
+tests
+*.md
+LICENSE-*

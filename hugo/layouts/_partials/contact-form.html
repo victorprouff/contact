@@ -1,0 +1,54 @@
+{{- /*
+  Formulaire de contact généré depuis data/forms.toml (le même fichier que
+  celui lu par le service). Balisage identique à `contact render`.
+
+  Contexte : dict "id" (défaut "main") et "base" (défaut params.contact.endpoint,
+  sinon "/api/contact").
+*/ -}}
+{{- $id := .id | default "main" -}}
+{{- $base := .base | default site.Params.contact.endpoint | default "/api/contact" -}}
+{{- $base = strings.TrimSuffix "/" $base -}}
+{{- $form := dict -}}
+{{- with hugo.Data.forms -}}
+  {{- with index . $id }}{{ $form = . }}{{ else }}{{ errorf "contact-form : formulaire %q absent de data/forms.toml" $id }}{{ end -}}
+{{- end -}}
+{{- $fields := $form.fields | default (slice
+  (dict "name" "name" "label" "Nom" "required" true)
+  (dict "name" "email" "label" "Email" "type" "email" "required" true)
+  (dict "name" "message" "label" "Message" "type" "textarea" "required" true)
+) -}}
+{{- $maxByType := dict "textarea" 5000 "email" 254 "url" 2048 -}}
+{{- $honeypot := $form.honeypot | default "website" -}}
+{{- $action := printf "%s/%s" $base $id -}}
+<form class="contact-form" method="post" action="{{ $action }}" data-contact-token="{{ $action }}/token">
+{{ range $fields -}}
+{{- $type := .type | default "text" -}}
+{{- $fid := printf "contact-%s-%s" $id .name -}}
+{{- $max := .max_length | default (index $maxByType $type) | default 200 -}}
+<p class="contact-field contact-field-{{ .name }}">
+{{ if eq $type "checkbox" -}}
+<input type="checkbox" id="{{ $fid }}" name="{{ .name }}" value="on"{{ if .required }} required{{ end }}>
+<label for="{{ $fid }}">{{ .label | default .name }}</label>
+{{- else -}}
+<label for="{{ $fid }}">{{ .label | default .name }}</label>
+{{ if eq $type "textarea" -}}
+<textarea id="{{ $fid }}" name="{{ .name }}" rows="8" maxlength="{{ $max }}"{{ if .required }} required{{ end }}{{ with .placeholder }} placeholder="{{ . }}"{{ end }}></textarea>
+{{- else if eq $type "select" -}}
+<select id="{{ $fid }}" name="{{ .name }}"{{ if .required }} required{{ end }}>
+<option value="">—</option>
+{{ range .options }}<option value="{{ . }}">{{ . }}</option>
+{{ end }}</select>
+{{- else -}}
+<input type="{{ $type }}" id="{{ $fid }}" name="{{ .name }}" maxlength="{{ $max }}"{{ if .required }} required{{ end }}{{ with .placeholder }} placeholder="{{ . }}"{{ end }}>
+{{- end }}
+{{- end }}
+</p>
+{{ end -}}
+<p class="contact-hp" aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+<label for="contact-{{ $id }}-{{ $honeypot }}">Ne pas remplir ce champ</label>
+<input type="text" id="contact-{{ $id }}-{{ $honeypot }}" name="{{ $honeypot }}" tabindex="-1" autocomplete="off">
+</p>
+<input type="hidden" name="_token" value="">
+<p class="contact-submit"><button type="submit">{{ $form.submit_label | default "Envoyer" }}</button></p>
+</form>
+<script>(function(){document.querySelectorAll("form[data-contact-token]").forEach(function(f){if(f.dataset.contactReady)return;f.dataset.contactReady="1";fetch(f.dataset.contactToken,{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.token)f.elements["_token"].value=d.token}).catch(function(){})})})();</script>
