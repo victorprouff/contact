@@ -56,12 +56,23 @@ contact:
   restart: unless-stopped
   env_file: .env.contact
   volumes:
-    - ./site/data/forms.toml:/etc/contact/forms.toml:ro
+    # Syntaxe longue : si le fichier manque, Compose s'arrête avec une erreur
+    # au lieu de créer en silence un dossier vide à sa place.
+    - type: bind
+      source: ./site/data/forms.toml
+      target: /etc/contact/forms.toml
+      read_only: true
+      bind:
+        create_host_path: false
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   mem_limit: 32m
 ```
+
+Le chemin `source` est relatif au fichier `docker-compose.yml` : adaptez-le à
+votre arborescence (`./data/forms.toml` si votre site Hugo est à la racine du
+dépôt).
 
 Les secrets SMTP vont dans `.env.contact` (voir
 [examples/contact.env](examples/contact.env)). Un exemple complet avec Caddy :
@@ -119,6 +130,19 @@ Commitez `go.mod` et `go.sum`. Pour passer à une version plus récente, relance
 > `hugo mod init` écrit la version `go` du Go qui l'exécute. Cette ligne n'est
 > qu'un minimum et votre site ne contient pas de code Go : si la machine qui
 > construit le site a un Go plus ancien, baissez-la (par exemple `go 1.22`).
+
+**Construire sans Go.** Si ce qui construit votre site n'a pas Go (une image
+Docker de Hugo sans Go, un runner de CI…), le build échoue avec
+`we found a go.mod file in your project, but you need to install Go to use it`.
+« Vendorisez » alors le module une fois, sur une machine qui a Go :
+
+```bash
+hugo mod vendor
+```
+
+et commitez le dossier `_vendor/` créé. Hugo utilise ensuite cette copie : le
+build n'a besoin ni de Go ni d'accès réseau. Relancez `hugo mod vendor` après
+chaque `hugo mod get`.
 
 **Option 2 : copier les fichiers.** Pas besoin de Go. Copiez le *contenu* du
 dossier `hugo/` de ce dépôt dans `themes/contact/` de votre site (vous devez
@@ -179,7 +203,7 @@ Sautez 4a et 4b : le binaire affiche exactement le même HTML, à coller dans
 votre page. Faites ensuite 4c.
 
 ```bash
-docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main
+docker run --rm --mount type=bind,src="$PWD/data/forms.toml",dst=/etc/contact/forms.toml,readonly ghcr.io/victorprouff/contact:0.1 render main
 ```
 
 Le balisage utilise des classes simples (`contact-form`, `contact-field`,
