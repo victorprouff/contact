@@ -38,8 +38,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
 
-  hugo-parity:
-    name: Hugo parity (${{ matrix.hugo }})
+  hugo:
+    name: Hugo module (${{ matrix.hugo }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -53,7 +53,10 @@ jobs:
       - uses: peaceiris/actions-hugo@v3
         with:
           hugo-version: ${{ matrix.hugo }}
-      - run: tests/hugo_parity.sh
+      - name: Form markup matches `contact render`
+        run: tests/hugo_parity.sh
+      - name: Error page messages
+        run: tests/hugo_error.sh
 
   e2e:
     name: End-to-end (Docker)
@@ -69,7 +72,7 @@ jobs:
   ci-ok:
     name: CI OK
     if: always()
-    needs: [lint, test, hugo-parity, e2e]
+    needs: [lint, test, hugo, e2e]
     runs-on: ubuntu-24.04
     steps:
       - name: All jobs passed

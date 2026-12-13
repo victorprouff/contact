@@ -88,15 +88,38 @@ API share the same domain, so there is no CORS to configure.
 
 Requires Hugo 0.156 or later.
 
-**Option 1: Hugo module.** This needs [Go](https://go.dev/dl/) installed, and
-your site must already be a Hugo module (otherwise run
-`hugo mod init github.com/you/your-site` once). Then add to `hugo.toml`:
+**Option 1: Hugo module.** This needs [Go](https://go.dev/dl/) and Git, on
+your machine and on whatever builds the site (the official
+`ghcr.io/gohugoio/hugo` image has both). Your site must itself be a Hugo
+module, that is have a `go.mod` file; if it doesn't, initialise it once:
+
+```bash
+hugo mod init github.com/<you>/<your-site>
+```
+
+Then add to `hugo.toml`:
 
 ```toml
 [module]
   [[module.imports]]
     path = "github.com/victorprouff/contact/hugo"
 ```
+
+and pin a version:
+
+```bash
+hugo mod get github.com/victorprouff/contact/hugo@v0.1.0
+```
+
+Commit `go.mod` and `go.sum`. To upgrade later, run `hugo mod get` again with
+the new version.
+
+> Without `go.mod`, Hugo looks for the module in `themes/` and fails with
+> `module "github.com/victorprouff/contact/hugo" not found in ".../themes/..."`.
+>
+> `hugo mod init` writes the `go` version of the Go it runs with. That line is
+> only a minimum and your site holds no Go code: if the machine that builds the
+> site has an older Go, lower it (for example `go 1.22`).
 
 **Option 2: copy the files.** No Go needed. Copy the *contents* of this
 repository's `hugo/` folder into your site's `themes/contact/` (you should
@@ -124,7 +147,40 @@ The API path can be changed with `params.contact.endpoint` (default
 
 Create the pages used by `redirect` and `error_redirect`, for example
 `content/thanks.md` and `content/error.md`. The error page receives
-`?error=<code>&field=<field>` if you want to show a specific message.
+`?error=<code>&field=<field>`. With Hugo, put the `contact-error` shortcode in
+it to show a message matching the error:
+
+```markdown
+{{< contact-error >}}            <!-- errors of the "main" form -->
+{{< contact-error "quote" >}}
+```
+
+It shows, for example, "Le champ « Email » est obligatoire…", using the
+field's `label` from `forms.toml`. The page being static, a small script picks
+the message; without JavaScript, or for an unexpected error, a generic message
+stays. Nothing from the URL is displayed as is.
+
+Messages are in French by default. Override any of them in your site
+configuration (`{field}` is replaced by the field's label):
+
+```toml
+[params.contact.messages]
+_fallback = "Your message could not be sent. Go back to the previous page and try again."
+_field = "this field"
+missing_field = "The “{field}” field is required. Go back to fill it in."
+too_long = "The “{field}” field is too long. Go back to shorten it."
+invalid_characters = "The “{field}” field contains characters that are not allowed. Go back to fix it."
+invalid_email = "This email address is not valid. Go back to fix it."
+invalid_url = "This web address is not valid: it must start with https://. Go back to fix it."
+invalid_tel = "This phone number is not valid. Go back to fix it."
+invalid_choice = "The choice for “{field}” is not valid. Go back to fix it."
+rate_limited = "Too many messages were sent from your connection. Try again in an hour."
+too_fast = "The form was sent too quickly. Go back, wait a few seconds, then send it again."
+token_expired = "The form page has expired. Reload it, then send the form again."
+token_missing = "Reload the form page, then send it again. JavaScript must be enabled."
+token_invalid = "Reload the form page, then send it again."
+send_failed = "A technical problem prevented sending. Try again later."
+```
 
 #### Other generators or plain HTML
 
@@ -256,6 +312,7 @@ are published with one click from GitHub Actions (see
 ```bash
 cargo test                  # unit and HTTP integration tests (fake SMTP, controlled clock)
 tests/hugo_parity.sh        # the Hugo partial and `contact render` output the same HTML
+tests/hugo_error.sh         # the contact-error shortcode shows the right message (Hugo + Node)
 tests/e2e/run.sh            # Caddy + contact + Mailpit in Docker, full flows
 KEEP=1 tests/e2e/run.sh     # keep it running: site on :8088, Mailpit on :8025
 ```

@@ -42,6 +42,7 @@ count() { curl -fs "$mailpit/api/v1/messages" | python3 -c 'import json,sys; pri
 valid="name=Ada&email=ada%40exemple.fr&message=Bonjour+depuis+le+test&website="
 
 expect "la page de contact contient le formulaire" 1 "$(curl -fs "$site/contact/" | grep -c 'action="/api/contact/main"')"
+expect "la page d'erreur contient le message détaillé" 1 "$(curl -fs "$site/erreur/" | grep -c '<p class="contact-error" data-contact-error>')"
 expect "envoi sans JS → redirection /merci/" "303 $site/merci/" "$(post main "$valid")"
 sleep 1
 expect "un mail reçu" 1 "$(count)"

@@ -86,15 +86,39 @@ l'API sont sur le même domaine, il n'y a pas de CORS à configurer.
 
 Nécessite Hugo 0.156 ou plus.
 
-**Option 1 : module Hugo.** Il faut que [Go](https://go.dev/dl/) soit
-installé et que votre site soit déjà un module Hugo (sinon, lancez une fois
-`hugo mod init github.com/vous/votre-site`). Ajoutez ensuite dans `hugo.toml` :
+**Option 1 : module Hugo.** Il faut [Go](https://go.dev/dl/) et Git, sur
+votre machine et là où le site est construit (l'image officielle
+`ghcr.io/gohugoio/hugo` contient les deux). Votre site doit lui-même être un
+module Hugo, c'est-à-dire avoir un fichier `go.mod` ; si ce n'est pas le cas,
+initialisez-le une fois :
+
+```bash
+hugo mod init github.com/<vous>/<votre-site>
+```
+
+Ajoutez ensuite dans `hugo.toml` :
 
 ```toml
 [module]
   [[module.imports]]
     path = "github.com/victorprouff/contact/hugo"
 ```
+
+puis fixez une version :
+
+```bash
+hugo mod get github.com/victorprouff/contact/hugo@v0.1.0
+```
+
+Commitez `go.mod` et `go.sum`. Pour passer à une version plus récente, relancez
+`hugo mod get` avec la nouvelle version.
+
+> Sans `go.mod`, Hugo cherche le module dans `themes/` et échoue avec
+> `module "github.com/victorprouff/contact/hugo" not found in ".../themes/..."`.
+>
+> `hugo mod init` écrit la version `go` du Go qui l'exécute. Cette ligne n'est
+> qu'un minimum et votre site ne contient pas de code Go : si la machine qui
+> construit le site a un Go plus ancien, baissez-la (par exemple `go 1.22`).
 
 **Option 2 : copier les fichiers.** Pas besoin de Go. Copiez le *contenu* du
 dossier `hugo/` de ce dépôt dans `themes/contact/` de votre site (vous devez
@@ -122,7 +146,32 @@ Le chemin de l'API se change avec `params.contact.endpoint` (par défaut
 
 Créez les pages utilisées par `redirect` et `error_redirect`, par exemple
 `content/merci.md` et `content/erreur.md`. La page d'erreur reçoit
-`?error=<code>&field=<champ>`, si vous voulez afficher un message précis.
+`?error=<code>&field=<champ>`. Avec Hugo, placez-y le shortcode
+`contact-error` pour afficher un message adapté à l'erreur :
+
+```markdown
+{{< contact-error >}}            <!-- erreurs du formulaire "main" -->
+{{< contact-error "devis" >}}
+```
+
+Il affiche par exemple « Le champ « Email » est obligatoire », avec le `label`
+du champ défini dans `forms.toml`. La page étant statique, c'est un petit
+script qui choisit le message ; sans JavaScript, ou pour une erreur
+inattendue, un message générique reste affiché. Rien de ce qui vient de l'URL
+n'est affiché tel quel.
+
+Chaque message peut être remplacé dans la configuration du site (`{field}` est
+remplacé par le libellé du champ) :
+
+```toml
+[params.contact.messages]
+_fallback = "Votre message n'est pas parti. Revenez en arrière et réessayez."
+missing_field = "Merci de remplir le champ « {field} »."
+rate_limited = "Vous avez envoyé beaucoup de messages : réessayez dans une heure."
+```
+
+Les clés possibles sont les codes d'erreur (voir « API »), plus `_fallback`
+(message par défaut) et `_field` (libellé utilisé pour un champ inconnu).
 
 #### Autre générateur ou HTML pur
 
@@ -256,6 +305,7 @@ Une release se publie en un clic depuis GitHub Actions (voir
 ```bash
 cargo test                  # tests unitaires et d'intégration HTTP (faux SMTP, horloge contrôlée)
 tests/hugo_parity.sh        # le partial Hugo et `contact render` produisent le même HTML
+tests/hugo_error.sh         # le shortcode contact-error affiche le bon message (Hugo + Node)
 tests/e2e/run.sh            # Caddy + contact + Mailpit dans Docker, parcours complets
 KEEP=1 tests/e2e/run.sh     # laisse tourner : site sur :8088, Mailpit sur :8025
 ```
