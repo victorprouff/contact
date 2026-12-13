@@ -212,6 +212,9 @@ pub enum Mode {
 /// Charge `forms.toml`. Si le fichier n'existe pas et que son chemin n'a pas
 /// été donné explicitement, on utilise le formulaire par défaut `main`.
 pub fn load(path: &Path, explicit: bool, defaults: &FormDefaults, mode: Mode) -> Result<Forms, String> {
+    if path.is_dir() {
+        return Err(directory_error(path));
+    }
     let forms = match std::fs::read_to_string(path) {
         Ok(text) => parse(&text).map_err(|e| format!("{} : {e}", path.display()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && !explicit => {
@@ -220,6 +223,18 @@ pub fn load(path: &Path, explicit: bool, defaults: &FormDefaults, mode: Mode) ->
         Err(e) => return Err(format!("lecture de {} : {e}", path.display())),
     };
     resolve(forms, defaults, mode)
+}
+
+/// Docker crée un dossier vide quand le fichier source d'un montage n'existe
+/// pas sur l'hôte : on l'explique plutôt que d'afficher « Is a directory ».
+fn directory_error(path: &Path) -> String {
+    format!(
+        "{} est un dossier, pas un fichier. C'est ce qui arrive quand le fichier monté \
+         n'existe pas sur l'hôte : Docker crée alors un dossier vide à sa place. \
+         Vérifiez le chemin source du volume (relatif au docker-compose.yml), \
+         supprimez le dossier vide créé sur l'hôte, puis relancez.",
+        path.display()
+    )
 }
 
 pub fn parse(text: &str) -> Result<Forms, String> {
@@ -434,5 +449,15 @@ mod tests {
         let forms = load(path, false, &defaults(), Mode::Serve).unwrap();
         assert!(forms.contains_key(DEFAULT_FORM_ID));
         assert!(load(path, true, &defaults(), Mode::Serve).is_err());
+    }
+
+    #[test]
+    fn directory_instead_of_file_is_explained() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        for explicit in [false, true] {
+            let err = load(&dir, explicit, &defaults(), Mode::Serve).unwrap_err();
+            assert!(err.contains("est un dossier"), "{err}");
+            assert!(err.contains("docker-compose.yml"), "{err}");
+        }
     }
 }

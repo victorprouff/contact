@@ -20,7 +20,14 @@ services:
       SMTP_SECURITY: none
       SMTP_FROM: Site <site@exemple.fr>
     volumes:
-      - ./site/data/forms.toml:/etc/contact/forms.toml:ro
+      # Syntaxe longue : si le fichier manque, Compose s'arrête avec une erreur
+      # au lieu de créer en silence un dossier vide à sa place.
+      - type: bind
+        source: ./site/data/forms.toml
+        target: /etc/contact/forms.toml
+        read_only: true
+        bind:
+          create_host_path: false
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

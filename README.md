@@ -58,12 +58,23 @@ contact:
   restart: unless-stopped
   env_file: .env.contact
   volumes:
-    - ./site/data/forms.toml:/etc/contact/forms.toml:ro
+    # Long syntax: if the file is missing, Compose stops with an error
+    # instead of silently creating an empty directory in its place.
+    - type: bind
+      source: ./site/data/forms.toml
+      target: /etc/contact/forms.toml
+      read_only: true
+      bind:
+        create_host_path: false
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   mem_limit: 32m
 ```
+
+The `source` path is relative to the `docker-compose.yml` file: adapt it to
+your layout (`./data/forms.toml` if your Hugo site is at the root of the
+repository).
 
 SMTP secrets go in `.env.contact` (see
 [examples/contact.env](examples/contact.env)). A complete example with Caddy:
@@ -120,6 +131,19 @@ the new version.
 > `hugo mod init` writes the `go` version of the Go it runs with. That line is
 > only a minimum and your site holds no Go code: if the machine that builds the
 > site has an older Go, lower it (for example `go 1.22`).
+
+**Building without Go.** If whatever builds your site has no Go (a Hugo
+Docker image without it, a CI runner…), the build fails with
+`we found a go.mod file in your project, but you need to install Go to use it`.
+Vendor the module once, on a machine that has Go:
+
+```bash
+hugo mod vendor
+```
+
+and commit the `_vendor/` folder it creates. Hugo then uses that copy: the
+build needs neither Go nor network access. Run `hugo mod vendor` again after
+each `hugo mod get`.
 
 **Option 2: copy the files.** No Go needed. Copy the *contents* of this
 repository's `hugo/` folder into your site's `themes/contact/` (you should
@@ -188,7 +212,7 @@ Skip 4a and 4b: the binary prints exactly the same HTML, which you paste into
 your page. Then do 4c.
 
 ```bash
-docker run --rm -v ./data/forms.toml:/etc/contact/forms.toml:ro ghcr.io/victorprouff/contact:0.1 render main
+docker run --rm --mount type=bind,src="$PWD/data/forms.toml",dst=/etc/contact/forms.toml,readonly ghcr.io/victorprouff/contact:0.1 render main
 ```
 
 The markup uses plain classes (`contact-form`, `contact-field`,
