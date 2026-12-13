@@ -1,0 +1,16 @@
+# Categories of the automatically generated release notes (see RELEASING.md).
+# A pull request goes in the first category whose label it carries.
+changelog:
+  exclude:
+    labels: [skip-changelog]
+  categories:
+    - title: ⚠️ Breaking changes
+      labels: [breaking]
+    - title: ✨ New features
+      labels: [enhancement]
+    - title: 🐛 Bug fixes
+      labels: [bug]
+    - title: 📝 Documentation
+      labels: [documentation]
+    - title: Other changes
+      labels: ["*"]

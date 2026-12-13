@@ -1,45 +1,74 @@
 name: Release
 
-# Triggered by pushing a vX.Y.Z tag (see scripts/release.sh and RELEASING.md).
+# Started from the Actions tab ("Run workflow"): pick the kind of release, the
+# workflow computes the next version from the latest tag, runs the whole CI,
+# publishes the multi-arch image, then creates the tag and the GitHub release.
+# The git tag is the single source of truth for the version (see RELEASING.md).
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Release type (major: breaking change, minor: new feature, patch: fix)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 permissions:
   contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are made from main (got ${GITHUB_REF})"
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: next
+        name: Compute the version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          last="$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)"
+          if [ -n "$last" ] && [ "$(git rev-list --count "$last..HEAD")" -eq 0 ]; then
+            echo "::error::Nothing to release: main has no commits since $last"
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "${last:-v0.0.0}"
+          major="${major#v}"
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+          esac
+          version="$major.$minor.$patch"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::Tag v$version already exists"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### ${last:-no previous release} → v$version ($BUMP)" >> "$GITHUB_STEP_SUMMARY"
+
   ci:
     uses: ./.github/workflows/ci.yml
 
-  version:
-    name: Check version
-    runs-on: ubuntu-24.04
-    outputs:
-      version: ${{ steps.check.outputs.version }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: check
-        name: Tag matches Cargo.toml and CHANGELOG.md
-        run: |
-          tag="${GITHUB_REF_NAME#v}"
-          cargo_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
-          if [ "$tag" != "$cargo_version" ]; then
-            echo "::error::Tag v$tag does not match Cargo.toml version $cargo_version"
-            exit 1
-          fi
-          if ! grep -q "^## \[$tag\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section for $tag"
-            exit 1
-          fi
-          echo "version=$tag" >> "$GITHUB_OUTPUT"
-
   image:
     name: Image (${{ matrix.platform }})
-    needs: [ci, version]
+    needs: [version, ci]
     strategy:
       fail-fast: true
       matrix:
@@ -64,22 +93,25 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
-      # Each architecture is built natively, then pushed by digest only;
-      # the `manifest` job assembles the multi-arch tags.
+          labels: org.opencontainers.image.version=${{ needs.version.outputs.version }}
+      # Each architecture is built natively and pushed by digest only; the
+      # `manifest` job assembles the multi-arch tags.
       - id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ matrix.platform }}
+          build-args: VERSION=${{ needs.version.outputs.version }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           cache-from: type=gha,scope=${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.platform }}
       - name: Export digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           mkdir -p "$RUNNER_TEMP/digests"
-          digest="${{ steps.build.outputs.digest }}"
-          touch "$RUNNER_TEMP/digests/${digest#sha256:}"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
       - uses: actions/upload-artifact@v7
         with:
           name: digest-${{ matrix.runner }}
@@ -89,7 +121,7 @@ jobs:
 
   manifest:
     name: Publish image tags
-    needs: [image, version]
+    needs: [version, image]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -110,11 +142,12 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
-          # v1.2.3 → 1.2.3, 1.2, 1 and latest (pre-releases: exact tag only).
+          # 1.2.3 → 1.2.3, 1.2, 1 and latest (no major-only tag while in 0.x).
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref_name, 'v0.') }}
+            type=semver,pattern={{version}},value=v${{ needs.version.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ needs.version.outputs.version }}
+            type=semver,pattern={{major}},value=v${{ needs.version.outputs.version }},enable=${{ !startsWith(needs.version.outputs.version, '0.') }}
+          flavor: latest=true
       - name: Create multi-arch tags
         working-directory: ${{ runner.temp }}/digests
         run: |
@@ -126,31 +159,27 @@ jobs:
         run: docker buildx imagetools inspect "${IMAGE}:${{ needs.version.outputs.version }}"
 
   github-release:
-    name: GitHub release
-    needs: [manifest, version]
+    name: Tag and GitHub release
+    needs: [version, manifest]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      TAG: v${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+      # Notes are generated from the titles of the pull requests merged since
+      # the previous release, grouped by label (.github/release.yml).
+      - name: Create the tag and the release
+        run: |
+          # shellcheck disable=SC2016 # backticks are Markdown, not a command
+          printf 'Docker image: `%s:%s` (linux/amd64, linux/arm64)\n' "$IMAGE" "$VERSION" > notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --notes-file notes.md
       # The Hugo module lives in hugo/: Go modules in a subdirectory are
       # versioned with tags prefixed by that directory.
       - name: Tag the Hugo module
         run: |
-          git tag "hugo/${GITHUB_REF_NAME}" "${GITHUB_SHA}"
-          git push origin "hugo/${GITHUB_REF_NAME}"
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          awk -v v="$VERSION" '
-            $0 ~ "^## \\[" v "\\]" { found = 1; next }
-            found && /^## \[/ { exit }
-            found { print }
-          ' CHANGELOG.md > notes.md
-          # shellcheck disable=SC2016 # backticks are Markdown, not a command
-          printf '\n**Image:** `%s:%s`\n' "${IMAGE}" "${VERSION}" >> notes.md
-          prerelease=""
-          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag $prerelease
+          git tag "hugo/$TAG" "$GITHUB_SHA"
+          git push origin "hugo/$TAG"
