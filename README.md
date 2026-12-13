@@ -126,7 +126,40 @@ The API path can be changed with `params.contact.endpoint` (default
 `/api/contact`).
 
 Also create your `/thanks/` and `/error/` pages. The error page receives
-`?error=<code>&field=<field>` if you want to show a specific message.
+`?error=<code>&field=<field>`; put the `contact-error` shortcode in it to show
+a message matching the error:
+
+```markdown
+{{< contact-error >}}            <!-- errors of the "main" form -->
+{{< contact-error "quote" >}}
+```
+
+It shows, for example, "Le champ « Email » est obligatoire…", using the
+field's `label` from `forms.toml`. The page being static, a small script picks the message;
+without JavaScript, or for an unexpected error, a generic message stays.
+Nothing from the URL is displayed as is.
+
+Messages are in French by default. Override any of them in your site
+configuration (`{field}` is replaced by the field's label):
+
+```toml
+[params.contact.messages]
+_fallback = "Your message could not be sent. Go back to the previous page and try again."
+_field = "this field"
+missing_field = "The “{field}” field is required. Go back to fill it in."
+too_long = "The “{field}” field is too long. Go back to shorten it."
+invalid_characters = "The “{field}” field contains characters that are not allowed. Go back to fix it."
+invalid_email = "This email address is not valid. Go back to fix it."
+invalid_url = "This web address is not valid: it must start with https://. Go back to fix it."
+invalid_tel = "This phone number is not valid. Go back to fix it."
+invalid_choice = "The choice for “{field}” is not valid. Go back to fix it."
+rate_limited = "Too many messages were sent from your connection. Try again in an hour."
+too_fast = "The form was sent too quickly. Go back, wait a few seconds, then send it again."
+token_expired = "The form page has expired. Reload it, then send the form again."
+token_missing = "Reload the form page, then send it again. JavaScript must be enabled."
+token_invalid = "Reload the form page, then send it again."
+send_failed = "A technical problem prevented sending. Try again later."
+```
 
 **Other generators or plain HTML**: the binary prints exactly the same HTML.
 
@@ -255,6 +288,7 @@ are published with one click from GitHub Actions (see
 ```bash
 cargo test                  # unit and HTTP integration tests (fake SMTP, controlled clock)
 tests/hugo_parity.sh        # the Hugo partial and `contact render` output the same HTML
+tests/hugo_error.sh         # the contact-error shortcode shows the right message (Hugo + Node)
 tests/e2e/run.sh            # Caddy + contact + Mailpit in Docker, full flows
 KEEP=1 tests/e2e/run.sh     # keep it running: site on :8088, Mailpit on :8025
 ```

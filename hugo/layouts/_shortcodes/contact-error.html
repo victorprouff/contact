@@ -1,0 +1,11 @@
+{{- /*
+  Message détaillé pour la page d'erreur (error_redirect).
+  Usage : {{< contact-error >}}, {{< contact-error "devis" >}} ou {{< contact-error id="devis" >}}
+*/ -}}
+{{- $id := "main" -}}
+{{- if .IsNamedParams -}}
+  {{- with .Get "id" }}{{ $id = . }}{{ end -}}
+{{- else -}}
+  {{- with .Get 0 }}{{ $id = . }}{{ end -}}
+{{- end -}}
+{{- partial "contact-error.html" (dict "id" $id) -}}

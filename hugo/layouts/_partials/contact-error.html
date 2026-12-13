@@ -1,0 +1,61 @@
+{{- /*
+  Affiche un message adapté à l'erreur reçue en paramètres d'URL
+  (?error=<code>&field=<champ>), sur la page vers laquelle pointe
+  `error_redirect`.
+
+  La page est statique : le message est choisi par un petit script. Sans
+  JavaScript, ou pour un code inconnu, le texte par défaut reste affiché.
+
+  Sécurité : seuls des textes de ce template sont affichés, et le nom de
+  champ venant de l'URL n'est jamais réécrit tel quel (il est remplacé par
+  le libellé du champ défini dans data/forms.toml, ou par un texte neutre).
+  L'insertion se fait avec textContent.
+
+  Contexte : dict "id" (formulaire, défaut "main").
+  Textes personnalisables via params.contact.messages (voir le README).
+*/ -}}
+{{- $id := .id | default "main" -}}
+{{- $form := dict -}}
+{{- with hugo.Data.forms }}{{ with index . $id }}{{ $form = . }}{{ end }}{{ end -}}
+{{- $defaultFields := slice
+  (dict "name" "name" "label" "Nom")
+  (dict "name" "email" "label" "Email")
+  (dict "name" "message" "label" "Message")
+-}}
+{{- $fields := slice -}}
+{{- range $form.fields | default $defaultFields -}}
+  {{- $fields = $fields | append (dict "name" .name "label" (.label | default .name)) -}}
+{{- end -}}
+{{- /* Clés commençant par « _ » : textes techniques, jamais choisis par l'URL. */ -}}
+{{- $messages := dict
+  "_fallback" "Le message n'a pas pu être envoyé. Revenez à la page précédente pour réessayer."
+  "_field" "ce champ"
+  "missing_field" "Le champ « {field} » est obligatoire. Revenez à la page précédente pour le remplir."
+  "too_long" "Le champ « {field} » est trop long. Revenez à la page précédente pour le raccourcir."
+  "invalid_characters" "Le champ « {field} » contient des caractères non autorisés. Revenez à la page précédente pour le corriger."
+  "invalid_email" "L'adresse email n'est pas valide. Revenez à la page précédente pour la corriger."
+  "invalid_url" "L'adresse web n'est pas valide : elle doit commencer par https://. Revenez à la page précédente pour la corriger."
+  "invalid_tel" "Le numéro de téléphone n'est pas valide. Revenez à la page précédente pour le corriger."
+  "invalid_choice" "Le choix du champ « {field} » n'est pas valide. Revenez à la page précédente pour le corriger."
+  "rate_limited" "Trop de messages ont été envoyés depuis votre connexion. Réessayez dans une heure."
+  "too_fast" "Le formulaire a été envoyé trop vite. Revenez à la page précédente, patientez quelques secondes, puis renvoyez-le."
+  "token_expired" "La page du formulaire a expiré. Rechargez-la, puis renvoyez le formulaire."
+  "token_missing" "Rechargez la page du formulaire, puis renvoyez-le. JavaScript doit être activé."
+  "token_invalid" "Rechargez la page du formulaire, puis renvoyez-le."
+  "send_failed" "Un problème technique a empêché l'envoi. Réessayez plus tard."
+-}}
+{{- with site.Params.contact.messages }}{{ $messages = merge $messages . }}{{ end -}}
+<p class="contact-error" data-contact-error>{{ index $messages "_fallback" }}</p>
+<script>
+(function () {
+  var messages = {{ $messages }};
+  var fields = {{ $fields }};
+  var params = new URLSearchParams(window.location.search);
+  var code = params.get("error") || "";
+  if (code.charAt(0) === "_" || !Object.prototype.hasOwnProperty.call(messages, code)) return;
+  var label = messages._field;
+  fields.forEach(function (f) { if (f.name === params.get("field")) label = f.label; });
+  var text = messages[code].replace("{field}", label);
+  document.querySelectorAll("[data-contact-error]").forEach(function (el) { el.textContent = text; });
+})();
+</script>

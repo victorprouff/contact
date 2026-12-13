@@ -125,7 +125,32 @@ Le chemin de l'API se change avec `params.contact.endpoint` (par défaut
 `/api/contact`).
 
 Créez aussi les pages `/merci/` et `/erreur/`. La page d'erreur reçoit
-`?error=<code>&field=<champ>`, si vous voulez afficher un message précis.
+`?error=<code>&field=<champ>` ; placez-y le shortcode `contact-error` pour
+afficher un message adapté à l'erreur :
+
+```markdown
+{{< contact-error >}}            <!-- erreurs du formulaire "main" -->
+{{< contact-error "devis" >}}
+```
+
+Il affiche par exemple « Le champ « Email » est obligatoire », avec le `label`
+du champ défini dans `forms.toml`. La page étant statique, c'est un petit
+script qui choisit le message ; sans JavaScript, ou pour une erreur
+inattendue, un message générique reste affiché. Rien de ce qui vient de l'URL
+n'est affiché tel quel.
+
+Chaque message peut être remplacé dans la configuration du site (`{field}` est
+remplacé par le libellé du champ) :
+
+```toml
+[params.contact.messages]
+_fallback = "Votre message n'est pas parti. Revenez en arrière et réessayez."
+missing_field = "Merci de remplir le champ « {field} »."
+rate_limited = "Vous avez envoyé beaucoup de messages : réessayez dans une heure."
+```
+
+Les clés possibles sont les codes d'erreur (voir « API »), plus `_fallback`
+(message par défaut) et `_field` (libellé utilisé pour un champ inconnu).
 
 **Autre générateur ou HTML pur** : le binaire génère exactement le même HTML.
 
@@ -256,6 +281,7 @@ Une release se publie en un clic depuis GitHub Actions (voir
 ```bash
 cargo test                  # tests unitaires et d'intégration HTTP (faux SMTP, horloge contrôlée)
 tests/hugo_parity.sh        # le partial Hugo et `contact render` produisent le même HTML
+tests/hugo_error.sh         # le shortcode contact-error affiche le bon message (Hugo + Node)
 tests/e2e/run.sh            # Caddy + contact + Mailpit dans Docker, parcours complets
 KEEP=1 tests/e2e/run.sh     # laisse tourner : site sur :8088, Mailpit sur :8025
 ```
