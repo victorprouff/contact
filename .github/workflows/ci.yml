@@ -66,7 +66,19 @@ jobs:
       - uses: peaceiris/actions-hugo@v3
         with:
           hugo-version: latest
+      # Image construite ici avec le cache GitHub Actions : les dépendances
+      # Rust ne sont recompilées que si Cargo.toml/Cargo.lock changent.
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: contact:dev
+          cache-from: type=gha,scope=e2e
+          cache-to: type=gha,scope=e2e,mode=max
       - run: tests/e2e/run.sh
+        env:
+          CONTACT_E2E_SKIP_BUILD: "1"
 
   # Single check to require in branch protection, whatever the job matrix.
   ci-ok:
