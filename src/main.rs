@@ -20,8 +20,9 @@ contact : formulaire de contact pour sites statiques
 USAGE :
   contact [serve]               démarre le service
   contact check                 vérifie la configuration et la connexion SMTP
-  contact render [FORM] [--base CHEMIN]
-                                affiche le HTML du formulaire (défaut : main)
+  contact render [FORM] [--base CHEMIN] [--no-style]
+                                affiche le HTML du formulaire (défaut : main),
+                                précédé de son style sauf avec --no-style
   contact healthcheck           interroge /healthz (pour Docker)
   contact --version | --help
 
@@ -168,17 +169,19 @@ fn render_cmd(args: &[String]) -> Result<(), String> {
     let settings = Settings::from_env(&ProcessEnv)?;
     let mut form_id = DEFAULT_FORM_ID.to_string();
     let mut base = settings.base_path.clone();
+    let mut with_style = true;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--base" => base = it.next().ok_or("--base attend un chemin")?.clone(),
+            "--no-style" => with_style = false,
             a if a.starts_with('-') => return Err(format!("option inconnue : {a}")),
             a => form_id = a.to_string(),
         }
     }
     let forms = load_forms(&settings, Mode::Render)?;
     let form = forms.get(&form_id).ok_or_else(|| format!("formulaire inconnu : {form_id}"))?;
-    print!("{}", render::render(&form_id, form, &base));
+    print!("{}", render::render(&form_id, form, &base, with_style));
     Ok(())
 }
 

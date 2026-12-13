@@ -18,7 +18,8 @@ normalize() {
   python3 -c '
 import re, sys
 html = sys.stdin.read()
-start, end = html.index("<form"), html.index("</script>") + len("</script>")
+start = html.find("<style>") if "<style>" in html else html.index("<form")
+end = html.index("</script>") + len("</script>")
 html = re.sub(r">\s+<", "><", html[start:end])
 print(re.sub(r"\s+", " ", html).strip())'
 }

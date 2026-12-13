@@ -12,6 +12,11 @@ use crate::forms::{Field, FieldType, Form, TOKEN_FIELD};
 /// fonctionne quand même (sauf si `token = "required"`).
 pub const TOKEN_SCRIPT: &str = r#"<script>(function(){document.querySelectorAll("form[data-contact-token]").forEach(function(f){if(f.dataset.contactReady)return;f.dataset.contactReady="1";fetch(f.dataset.contactToken,{credentials:"same-origin"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.token)f.elements["_token"].value=d.token}).catch(function(){})})})();</script>"#;
 
+/// Style par défaut (formulaire centré). Même fichier que celui servi par le
+/// module Hugo (`hugo/assets/contact-form.css`). Sélecteurs en `:where()` :
+/// spécificité nulle, n'importe quelle règle du site l'emporte.
+pub const FORM_STYLE: &str = include_str!("../hugo/assets/contact-form.css");
+
 const HONEYPOT_STYLE: &str = "position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden";
 
 /// Échappement HTML, aligné sur `html/template` de Go.
@@ -32,11 +37,13 @@ pub fn escape(s: &str) -> String {
     out
 }
 
-pub fn render(form_id: &str, form: &Form, base_path: &str) -> String {
+/// `with_style` : précède le formulaire du style par défaut ([`FORM_STYLE`]).
+pub fn render(form_id: &str, form: &Form, base_path: &str, with_style: bool) -> String {
     let action = escape(&format!("{}/{}", base_path.trim_end_matches('/'), form_id));
-    let mut html = format!(
+    let mut html = if with_style { format!("<style>{FORM_STYLE}</style>\n") } else { String::new() };
+    html.push_str(&format!(
         "<form class=\"contact-form\" method=\"post\" action=\"{action}\" data-contact-token=\"{action}/token\">\n"
-    );
+    ));
     for field in form.fields() {
         html.push_str(&render_field(form_id, field));
     }
@@ -108,7 +115,17 @@ mod tests {
     fn render_config(text: &str) -> String {
         let forms = forms::resolve(forms::parse(text).unwrap(), &FormDefaults::default(), Mode::Render).unwrap();
         let (id, form) = forms.iter().next().unwrap();
-        render(id, form, "/api/contact/")
+        render(id, form, "/api/contact/", false)
+    }
+
+    #[test]
+    fn style_precedes_the_form_only_when_asked() {
+        let forms = forms::resolve(forms::parse("[main]").unwrap(), &FormDefaults::default(), Mode::Render).unwrap();
+        let form = &forms["main"];
+        let styled = render("main", form, "/api/contact", true);
+        assert!(styled.starts_with(&format!("<style>{FORM_STYLE}</style>\n<form ")));
+        assert!(FORM_STYLE.contains(":where(.contact-form)"));
+        assert!(!render("main", form, "/api/contact", false).contains("<style>"));
     }
 
     #[test]
