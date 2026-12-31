@@ -9,7 +9,7 @@ use lettre::message::Mailbox;
 
 use crate::clock::Clock;
 use crate::forms::{Form, Forms, TokenPolicy};
-use crate::mail::{MailSender, compose};
+use crate::mail::{MailSender, compose, confirmation};
 use crate::origin;
 use crate::ratelimit::RateLimiter;
 use crate::token::{Signer, TokenError};
@@ -119,6 +119,11 @@ impl<M: MailSender, C: Clock> ContactService<M, C> {
 
         let message = compose(&self.from, req.form_id, form, &submission).map_err(Refusal::SendFailed)?;
         self.mailer.send(message).await.map_err(Refusal::SendFailed)?;
+
+        if let Some(reply) = confirmation(&self.from, form, &submission) {
+            self.mailer.send(reply).await.map_err(Refusal::SendFailed)?;
+        }
+
         Ok(Accepted::Sent)
     }
 

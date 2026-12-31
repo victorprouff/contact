@@ -139,6 +139,10 @@ pub struct Form {
     /// Champ dont la valeur est ajoutée au sujet du mail.
     #[serde(default)]
     pub subject_field: Option<String>,
+    /// Confirmation subject sent as an email back to visitor
+    pub confirm_subject: Option<String>,
+    /// Confirmation message sent as an email back to visitor
+    pub confirm_body: Option<String>,
     /// Page vers laquelle rediriger après un envoi réussi.
     #[serde(default)]
     pub redirect: Option<String>,

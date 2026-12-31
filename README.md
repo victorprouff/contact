@@ -248,6 +248,8 @@ Each top-level table defines a form, named by its identifier (`a-z`, `0-9`,
 | `allowed_origins` | `CONTACT_ALLOWED_ORIGINS` | Allowed origins (`https://example.com`) |
 | `subject` | `Nouveau message (<id>)` | Email subject |
 | `subject_field` | — | Field whose value is appended to the subject |
+| `confirm_subject` | — | Confirmation email subject| 
+| `confirm_body` | — | Confirmation email body |
 | `redirect` | minimal page | Redirect after a successful submission |
 | `error_redirect` | minimal page | Redirect on error (`?error=…&field=…`) |
 | `token` | `optional` | `required` (JavaScript needed), `optional` (checked when present), `off` |

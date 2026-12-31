@@ -79,6 +79,20 @@ fn body(form_id: &str, sub: &Submission) -> String {
     out
 }
 
+/// Fixed confirmation to the visitor. Never include submitted text here.
+pub fn confirmation(from: &Mailbox, form: &Form, sub: &Submission) -> Option<Message> {
+    let visitor = sub.reply_to.clone()?;
+    let mut builder = Message::builder()
+        .from(from.clone())
+        .to(visitor)
+        .subject(form.confirm_subject.clone()?)
+        .header(ContentType::TEXT_PLAIN);
+    if let Some(own) = form.recipients.first() {
+        builder = builder.reply_to(own.clone());
+    }
+    builder.body(form.confirm_body.clone()?).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
